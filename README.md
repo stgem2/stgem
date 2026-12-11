@@ -102,7 +102,10 @@ falsification methods.
 
 - A. Kaya, I. Porres.
   On the Role of Large Language Models in Robustness-Guided Requirement Falsification.  Proceedings of the International Symposium on Software Testing and Analysis ISSTA 2026. To appear.
-  
+
+See the [GLLMPro configuration guide](stgem/testsuitegenerator/gllmpro/README.md)
+for supported presets, custom endpoints, credentials and Ollama configuration.
+
 ##  Falsification of multiple requirements
 
 The following algorithms explore how to validate multiple requirements for cyber-physical systems efficiently.

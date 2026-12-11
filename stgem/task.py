@@ -281,7 +281,8 @@ def generate_critical_tests(sut: SystemUnderTest,  # pylint: disable=too-many-po
         print(f"Found 1 {what} for formula {formula}.")
     else:
         what = what + "s"
-        print(f"Found {len(critical_results)} {what} for formula {formula}, {100*len(critical_results) / len(results):.2f}% of all executed tests")
+        percentage = 100 * len(critical_results) / len(results) if len(results) else 0.0
+        print(f"Found {len(critical_results)} {what} for formula {formula}, {percentage:.2f}% of all executed tests")
     pd.option_context("display.max_cols", None)
     pd.option_context("display.max_rows", None)
     pd.set_option("display.width", None)

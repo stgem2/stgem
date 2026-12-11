@@ -671,6 +671,7 @@ def get_LLM_parameters(include_constants: bool = False):
 
     status_running = "Running"
     status_falsified = "Falsified"
+    status_goal_reached = "GoalReached"
     status_budget_exhausted = "BudgetExhausted"
     status_interaction_failure = "InteractionFailure"
 
@@ -679,6 +680,7 @@ def get_LLM_parameters(include_constants: bool = False):
         "model": "mock",
         "effort": "low",
         "request_timeout": 500,
+        "request_retry_delays": [1.0, 2.0, 4.0],
     }
 
     default_prompt_parameters = {
@@ -697,7 +699,7 @@ def get_LLM_parameters(include_constants: bool = False):
     default_loop_parameters = {
         "execution_budget": 1500,
         "record_traces": False,
-        "stop_on_falsification": True,
+        "stop_on_falsification": False,
         "max_step": 5,
         "history_limit": 15,
         "max_candidates": 8,
@@ -723,6 +725,7 @@ def get_LLM_parameters(include_constants: bool = False):
         return {
             "STATUS_RUNNING": status_running,
             "STATUS_FALSIFIED": status_falsified,
+            "STATUS_GOAL_REACHED": status_goal_reached,
             "STATUS_BUDGET_EXHAUSTED": status_budget_exhausted,
             "STATUS_INTERACTION_FAILURE": status_interaction_failure,
             "DEFAULT_CLIENT_PARAMETERS": dict(default_client_parameters),

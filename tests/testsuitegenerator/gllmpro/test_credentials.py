@@ -1,5 +1,9 @@
 """Credentials must never end up in LLM result folders or reach the wrong host."""
 import json
+import sys
+from types import SimpleNamespace
+
+import pytest
 
 from stgem.features import Real
 from stgem.limit import ExecutionCount
@@ -32,7 +36,10 @@ def test_redact_secrets_hides_credentials_only():
         "client_parameters": {
             "api_key": SECRET,
             "env_api_key_var": "OPENAI_API_KEY",  # a variable name, not a secret
-            "default_headers": {"Authorization": f"Bearer {SECRET}", "User-Agent": "STGEM/2.0"},
+            "default_headers": {
+                "Authorization": f"Bearer {SECRET}", "Cookie": f"session={SECRET}",
+                "Set-Cookie": f"session={SECRET}; Secure", "User-Agent": "STGEM/2.0",
+            },
             "unset_token": None,
         },
         "prompt_parameters": {"max_tokens": 1000},
@@ -43,6 +50,8 @@ def test_redact_secrets_hides_credentials_only():
     assert SECRET not in json.dumps(redacted)
     assert redacted["client_parameters"]["api_key"] == REDACTED
     assert redacted["client_parameters"]["default_headers"]["Authorization"] == REDACTED
+    assert redacted["client_parameters"]["default_headers"]["Cookie"] == REDACTED
+    assert redacted["client_parameters"]["default_headers"]["Set-Cookie"] == REDACTED
     assert redacted["seeds"][0]["access_token"] == REDACTED
     assert redacted["client_parameters"]["env_api_key_var"] == "OPENAI_API_KEY"
     assert redacted["client_parameters"]["default_headers"]["User-Agent"] == "STGEM/2.0"
@@ -65,7 +74,9 @@ def test_restore_redacted_takes_secrets_from_the_caller():
 
 
 def test_llm_run_writes_no_credentials(tmp_path):
-    tsg = LLMTestSuiteGenerator(parameters=mock_parameters(tmp_path, api_key=SECRET))
+    tsg = LLMTestSuiteGenerator(parameters=mock_parameters(
+        tmp_path, api_key=SECRET, default_headers={"Cookie": f"session={SECRET}"},
+    ))
     falsify(sut=sut, formula="y > -0.5", limit=ExecutionCount(10), test_suite_generator=tsg, seed=1)
 
     files = [p for p in tmp_path.rglob("*") if p.is_file()]
@@ -77,12 +88,11 @@ def test_llm_run_writes_no_credentials(tmp_path):
     header = json.loads(ledgers[0].read_text().splitlines()[0])
     assert header["type"] == "header"
     assert header["parameters"]["client_parameters"]["api_key"] == REDACTED
+    assert header["parameters"]["client_parameters"]["default_headers"]["Cookie"] == REDACTED
 
 
 def test_resume_uses_the_callers_key_not_the_redacted_one(tmp_path):
-    # A ledger with only its header: resuming a ledger that already has
-    # iterations currently fails for an unrelated reason (the scheduler is
-    # restored before it is created in LLMLoop.__init__).
+    # Keep header-only restoration covered separately from completed iterations.
     run_uuid = "run-1"
     Ledger(tmp_path / run_uuid / "llm_ledger.jsonl").log_header(
         run_uuid, None, mock_parameters(tmp_path, api_key=SECRET), {})
@@ -97,14 +107,83 @@ def test_resume_uses_the_callers_key_not_the_redacted_one(tmp_path):
     assert resumed.generator.client.parameters.get("api_key") != REDACTED
 
 
-def test_proxy_preset_does_not_receive_the_openai_key(tmp_path, monkeypatch):
+@pytest.mark.parametrize("stored_cookie", [REDACTED, f"session={SECRET}"], ids=["redacted", "legacy-plaintext"])
+@pytest.mark.parametrize("fresh_cookie", [None, "session=fresh-test-cookie"], ids=["no-caller-cookie", "fresh-cookie"])
+def test_resume_cookie_credentials_come_only_from_the_caller(tmp_path, stored_cookie, fresh_cookie):
+    run_uuid = "cookie-resume"
+    path = tmp_path / run_uuid / "llm_ledger.jsonl"
+    path.parent.mkdir()
+    # Include the old plaintext form explicitly: historical result folders
+    # must not supply a credential, even before Cookie redaction was supported.
+    path.write_text(json.dumps({
+        "type": "header", "run_uuid": run_uuid,
+        "parameters": mock_parameters(tmp_path, default_headers={
+            "Cookie": stored_cookie, "User-Agent": "stored-agent",
+        }),
+        "constraint_schema": {},
+    }) + "\n")
+    caller_headers = {"User-Agent": "caller-agent"}
+    if fresh_cookie is not None:
+        caller_headers["cOoKiE"] = fresh_cookie
+
+    resumed = LLMLoop(parameters={
+        **mock_parameters(tmp_path, default_headers=caller_headers), "run_uuid": run_uuid,
+    })
+
+    for client in (resumed.parameters["client_parameters"], resumed.generator.client.parameters):
+        assert client["default_headers"]["User-Agent"] == "stored-agent"
+        cookies = {name.lower(): value for name, value in client["default_headers"].items()
+                   if name.lower() == "cookie"}
+        assert cookies == ({"cookie": fresh_cookie} if fresh_cookie is not None else {})
+        assert SECRET not in json.dumps(client)
+
+
+def test_official_openai_preset_reads_the_openai_key(tmp_path, monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", SECRET)
-    monkeypatch.delenv("OPENCODE_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+    calls = []
 
-    parameters, _ = build_tsg("OPENCODE-GPT-5.4-MINI", str(tmp_path), 10, 1, False)
+    def fake_openai(**kwargs):
+        calls.append(kwargs)
+        return SimpleNamespace()
 
-    client = parameters["client_parameters"]
-    assert "api.687786.xyz" in client["base_url"]
-    assert client.get("api_key") is None
-    assert client["env_api_key_var"] == "OPENCODE_API_KEY"
+    monkeypatch.setitem(sys.modules, "openai", SimpleNamespace(OpenAI=fake_openai))
+    parameters, tsg = build_tsg("OPENAI-GPT-5-2025-08-07", str(tmp_path), 10, 1, False)
+
+    client = tsg.llm_loop.generator.client
+    assert client.parameters["env_api_key_var"] == "OPENAI_API_KEY"
     assert SECRET not in json.dumps(parameters, default=str)
+    client._get_client()
+
+    assert len(calls) == 1
+    assert calls[0]["api_key"] == SECRET
+    assert calls[0].get("base_url", "https://api.openai.com/v1") == "https://api.openai.com/v1"
+
+
+def test_generic_endpoint_and_credential_override_environment_defaults(tmp_path, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-unrelated-openai-key")
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://environment.example/v1")
+    monkeypatch.setenv("CUSTOM_LLM_API_KEY", SECRET)
+    calls = []
+
+    def fake_openai(**kwargs):
+        calls.append(kwargs)
+        return SimpleNamespace()
+
+    monkeypatch.setitem(sys.modules, "openai", SimpleNamespace(OpenAI=fake_openai))
+    parameters, tsg = build_tsg(
+        "GENERIC-LLM", str(tmp_path), 10, 1, False,
+        client_parameters={
+            "model_type": "openai_env",
+            "model": "custom-model",
+            "base_url": "https://configured.example/v1",
+            "env_api_key_var": "CUSTOM_LLM_API_KEY",
+        },
+    )
+
+    assert SECRET not in json.dumps(parameters, default=str)
+    tsg.llm_loop.generator.client._get_client()
+
+    assert len(calls) == 1
+    assert calls[0]["api_key"] == SECRET
+    assert calls[0]["base_url"] == "https://configured.example/v1"

@@ -1,136 +1,58 @@
+"""Build the supported GLLMPro presets or an explicitly configured LLM."""
+
+from copy import deepcopy
+
 from stgem.testsuitegenerator.gllmpro import LLMTestSuiteGenerator
 from stgem.testsuitegenerator.parameters import get_LLM_parameters
-from stgem.testsuitegenerator.parameters import get_OGAN_parameters
-from stgem.testsuitegenerator.ogan.ogan import OGAN_TestSuiteGenerator
 
-llm_identifiers = {
-    "DEEPSEEK-R1-8B",
-    "OPENAI-GPT-5-2025-08-07",
-    "OPENAI-GPT-5.4-2026-03-05",
-    "ANTHROPIC-SONNET-4.6",
-    "GEMMA4-E4B",
-    "OPENCODE-GPT-5.4-MINI",
-}
 
-def build_tsg(identifier, results_dir, execution_budget, seed, alpha_renaming):
+# Real LLM selections used by the benchmark runners to label aliasing experiments.
+llm_identifiers = {"OPENAI-GPT-5-2025-08-07", "GENERIC-LLM"}
+_SUPPORTED_IDENTIFIERS = llm_identifiers | {"MOCK-LLM", "STOCHASTIC-UNIFORM"}
+
+
+def build_tsg(
+    identifier, results_dir, execution_budget, seed, alpha_renaming, *, client_parameters=None
+):
+    """Initialize a supported model or baseline.
+
+    ``GENERIC-LLM`` requires a ``client_parameters`` dictionary with an explicit
+    ``model_type`` and ``model``. Use ``openai_env`` for an OpenAI-compatible
+    service or ``ollama_env`` for Ollama. Configure ``base_url`` and
+    ``env_api_key_var`` for the selected service; see the README for examples
+    and endpoint compatibility. The named presets keep their fixed settings.
     """
-    Initialize a Test Suite Generator for the selected model or baseline.
-    """
+    if identifier not in _SUPPORTED_IDENTIFIERS:
+        raise ValueError(f"Unsupported identifier: {identifier}")
+    if identifier != "GENERIC-LLM" and client_parameters is not None:
+        raise ValueError("client_parameters overrides require the GENERIC-LLM identifier")
+
     tsg_parameters = get_LLM_parameters()
-    tsg_parameters["client_parameters"]["log_base_dir"] = results_dir
     tsg_parameters["execution_budget"] = execution_budget
     tsg_parameters["seed"] = seed
     tsg_parameters["interface_aliasing"]["enabled"] = alpha_renaming
 
-    if identifier == "MOCK-LLM":
-        tsg_parameters["scheduler"]["q_min"] = 1.0
-        tsg_parameters["initial_weights"] = {"LLM": 1.0, "Stochastic": 0.0}
-        tsg_parameters["client_parameters"]["model_type"] = "mock"
-        tsg = LLMTestSuiteGenerator(parameters=tsg_parameters)
-
-    elif identifier == "DEEPSEEK-R1-8B":
-        tsg_parameters["scheduler"]["q_min"] = 1.0
-        tsg_parameters["initial_weights"] = {"LLM": 1.0, "Stochastic": 0.0}
-        tsg_parameters["client_parameters"].update(
-            {
-                "model_type": "ollama_env",
-                "model": "deepseek-r1:8b",
-                "base_url": "http://localhost:11434/v1",
-                "temperature": 0.6,
-                "top_p": 0.8,
-                "top_k": 40,
-                "repeat_penalty": 1.05,
-                "presence_penalty": 0.1,
-                "max_tokens": 4096,
-                "request_timeout": 300,
-                "ollama_response_format": "json_schema",
-                "ollama_think": False,
-                "ollama_debug_dump_raw_response": True,
-            }
-        )
-        tsg = LLMTestSuiteGenerator(parameters=tsg_parameters)
-
-    elif identifier == "OPENCODE-GPT-5.4-MINI":
-        tsg_parameters["scheduler"]["q_min"] = 1.0
-        tsg_parameters["initial_weights"] = {"LLM": 1.0, "Stochastic": 0.0}
-        tsg_parameters["client_parameters"].update(
-            {
-                "model_type": "openai_env",
-                "provider": "openai",
-                "model": "gpt-5.4-mini",
-                # Third-party OpenAI-compatible proxy: it gets its own key,
-                # never the user's OPENAI_API_KEY.
-                "base_url": "https://api.687786.xyz/v1",
-                "env_api_key_var": "OPENCODE_API_KEY",
-                "default_headers": {"User-Agent": "STGEM/2.0"},
-                "max_tokens": 25000,
-                "request_timeout": 300,
-            }
-        )
-        tsg = LLMTestSuiteGenerator(parameters=tsg_parameters)
-    elif identifier == "GEMMA4-E4B":
-        tsg_parameters["scheduler"]["q_min"] = 1.0
-        tsg_parameters["initial_weights"] = {"LLM": 1.0, "Stochastic": 0.0}
-        tsg_parameters["client_parameters"].update(
-            {
-                "model_type": "ollama_env",
-                "model": "gemma4:e4b",
-                "base_url": "http://100.88.28.11:11434/v1",
-                "temperature": 0.6,
-                "top_p": 0.8,
-                "top_k": 20,
-                "repeat_penalty": 1.1,
-                "presence_penalty": 0.2,
-                "max_tokens": 1024,
-                "request_timeout": 600,
-                "ollama_response_format": "json_schema",
-                "ollama_think": False,
-                "ollama_debug_dump_raw_response": True,
-            }
-        )
-        tsg = LLMTestSuiteGenerator(parameters=tsg_parameters)
+    if identifier == "GENERIC-LLM":
+        if not isinstance(client_parameters, dict):
+            raise ValueError("GENERIC-LLM requires a client_parameters dictionary with model_type and model")
+        configured = deepcopy(client_parameters)
+        for name in ("model_type", "model"):
+            value = configured.get(name)
+            if not isinstance(value, str) or not value.strip() or value.strip().lower() == "mock":
+                raise ValueError(f"GENERIC-LLM requires an explicit non-mock {name}")
+            configured[name] = value.strip()
+        configured["model_type"] = configured["model_type"].lower()
+        tsg_parameters["client_parameters"].update(configured)
     elif identifier == "OPENAI-GPT-5-2025-08-07":
-        tsg_parameters["scheduler"]["q_min"] = 1.0
-        tsg_parameters["initial_weights"] = {"LLM": 1.0, "Stochastic": 0.0}
         tsg_parameters["client_parameters"].update(
-            {
-                "model_type": "openai_env",
-                "model": "gpt-5-2025-08-07",
-                "max_tokens": 25000,
-            }
+            {"model_type": "openai_env", "model": "gpt-5-2025-08-07", "max_tokens": 25000}
         )
-        tsg = LLMTestSuiteGenerator(parameters=tsg_parameters)
-    elif identifier == "OPENAI-GPT-5.4-2026-03-05":
-        tsg_parameters["scheduler"]["q_min"] = 1.0
-        tsg_parameters["initial_weights"] = {"LLM": 1.0, "Stochastic": 0.0}
-        tsg_parameters["client_parameters"].update(
-            {
-                "model_type": "openai_env",
-                "model": "gpt-5.4-2026-03-05",
-                "max_tokens": 25000,
-            }
-        )
-        tsg = LLMTestSuiteGenerator(parameters=tsg_parameters)
-    elif identifier == "ANTHROPIC-SONNET-4.6":
-        tsg_parameters["scheduler"]["q_min"] = 1.0
-        tsg_parameters["initial_weights"] = {"LLM": 1.0, "Stochastic": 0.0}
-        tsg_parameters["client_parameters"].update(
-            {
-                "model_type": "anthropic_env",
-                "model": "sonnet-4.6",
-                "max_tokens": 25000,
-            }
-        )
-        tsg = LLMTestSuiteGenerator(parameters=tsg_parameters)
 
-    elif identifier == "STOCHASTIC-UNIFORM":
-        tsg_parameters["scheduler"]["q_min"] = 0.0
-        tsg_parameters["initial_weights"] = {"LLM": 0.0, "Stochastic": 1.0}
-        tsg_parameters["client_parameters"]["model_type"] = "mock"
-        tsg = LLMTestSuiteGenerator(parameters=tsg_parameters)
-
-
-    else:
-        raise ValueError(f"Unsupported identifier: {identifier}")
-
+    stochastic = identifier == "STOCHASTIC-UNIFORM"
+    tsg_parameters["scheduler"]["q_min"] = 0.0 if stochastic else 1.0
+    tsg_parameters["initial_weights"] = (
+        {"LLM": 0.0, "Stochastic": 1.0} if stochastic else {"LLM": 1.0, "Stochastic": 0.0}
+    )
+    tsg_parameters["client_parameters"]["log_base_dir"] = results_dir
+    tsg = LLMTestSuiteGenerator(parameters=tsg_parameters)
     return tsg_parameters, tsg

@@ -33,8 +33,8 @@ class LLMClientOpenAIEnv(LLMClientOpenAICompatible):
         base_url = self.parameters.get("base_url") or os.getenv(self.parameters.get("env_base_url_var", "OPENAI_BASE_URL"))
         default_headers = self.parameters.get("default_headers")
         if base_url:
-            return openai.OpenAI(api_key=api_key, base_url=base_url, default_headers=default_headers)
-        return openai.OpenAI(api_key=api_key, default_headers=default_headers)
+            return openai.OpenAI(api_key=api_key, base_url=base_url, default_headers=default_headers, max_retries=0)
+        return openai.OpenAI(api_key=api_key, default_headers=default_headers, max_retries=0)
 
 
 __all__ = ["LLMClientOpenAIEnv"]
