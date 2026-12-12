@@ -88,6 +88,22 @@ def test_trained_ogan_survives_pickling():
 
 
 @needs_ray
+def test_gpu_trained_diffusion_runs_on_a_cpu_worker():
+    from stgem.distributed import _load_generator  # pylint: disable=import-outside-toplevel
+    g = as_Generator("Diffusion")
+    g.setup(search_space=_search_space())
+    g.train_on_search_space()
+    # As if trained on a GPU: the models remember their device (CPU tensors are enough here).
+    ddpm = g.models[0].modelDDPM
+    ddpm.device = "cuda"
+    ddpm.backward_model.device = "cuda"
+    g2 = _load_generator(_dump(g))
+    _share_search_space(g2, 5)
+    _prepare_samplers(g2)
+    g2.generate_next()  # Raises on a machine without CUDA unless the device is reset.
+    assert g2.models[0].modelDDPM.device == "cpu"
+
+
 def test_halton_survives_pickling():
     cloudpickle = ray.cloudpickle
     h = RandomGenerator(models=Halton())
@@ -209,6 +225,14 @@ class _FakeQueue:
         self.items = []
         self.put = self
         self.remote = self.items.append
+
+
+@pytest.mark.distributed
+def test_diffusion_runs_distributed(f1, local_ray):  # pylint: disable=unused-argument
+    # The diffusion model holds a raw torch generator, which torch cannot pickle.
+    _, results, _ = falsify(f1, "result > 0", limit=ExecutionCount(8), seed=3, exploit_generator="Diffusion",
+                            distributed=DistributedOptions(num_workers=2))
+    assert "Diffusion" in set(results["generator"])
 
 
 @pytest.mark.distributed

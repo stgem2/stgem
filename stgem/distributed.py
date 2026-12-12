@@ -152,17 +152,36 @@ def _worker_seed(master_seed: int, worker_index: int, version: int) -> int:
     return int(np.random.SeedSequence([master_seed, worker_index, version]).generate_state(1)[0] % 2**31)
 
 
+def _new_torch_generator():
+    """A fresh CPU torch generator, standing in for one that could not be pickled. Its state
+    does not matter: every worker reseeds all random number generators (_share_search_space)."""
+    import torch  # pylint: disable=import-outside-toplevel
+    return torch.Generator()
+
+
 def _dump_generator(generator) -> bytes:
     """Serialize a generator for the workers. torch.save lets the workers load tensors on the
-    CPU (map_location) even when the driver trained the generator on a GPU."""
+    CPU (map_location) even when the driver trained the generator on a GPU. Raw torch random
+    generators (which torch cannot pickle; the diffusion model holds one) are sent as new CPU
+    generators."""
     import io  # pylint: disable=import-outside-toplevel
+    import types  # pylint: disable=import-outside-toplevel
     import torch  # pylint: disable=import-outside-toplevel
     try:
-        from ray import cloudpickle  # pylint: disable=import-outside-toplevel
+        from ray import cloudpickle as pickle_base  # pylint: disable=import-outside-toplevel
     except ImportError:  # Without Ray (unit tests): generators defined in importable modules only.
-        import pickle as cloudpickle  # pylint: disable=import-outside-toplevel
+        import pickle as pickle_base  # pylint: disable=import-outside-toplevel
+
+    class Pickler(pickle_base.Pickler):  # pylint: disable=too-few-public-methods
+        def reducer_override(self, obj):
+            if isinstance(obj, torch.Generator):
+                return _new_torch_generator, ()
+            return super().reducer_override(obj) if hasattr(super(), "reducer_override") else NotImplemented
+
+    pickle_module = types.ModuleType("stgem_generator_pickle")  # torch.save uses its Pickler.
+    pickle_module.Pickler = Pickler
     buffer = io.BytesIO()
-    torch.save(generator, buffer, pickle_module=cloudpickle)
+    torch.save(generator, buffer, pickle_module=pickle_module)
     return buffer.getvalue()
 
 
@@ -170,7 +189,35 @@ def _load_generator(payload: bytes):
     import io  # pylint: disable=import-outside-toplevel
     import pickle  # pylint: disable=import-outside-toplevel
     import torch  # pylint: disable=import-outside-toplevel
-    return torch.load(io.BytesIO(payload), map_location="cpu", pickle_module=pickle, weights_only=False)
+    generator = torch.load(io.BytesIO(payload), map_location="cpu", pickle_module=pickle, weights_only=False)
+    _use_cpu(generator)
+    return generator
+
+
+def _use_cpu(root):
+    """Point the ``device`` attributes reachable from ``root`` at the CPU. map_location moves
+    the tensors, but models that create tensors themselves (the diffusion model) keep the
+    device they were trained on, e.g. "cuda", which a CPU-only worker cannot use."""
+    import types  # pylint: disable=import-outside-toplevel
+    import torch  # pylint: disable=import-outside-toplevel
+    skip_types = (type, types.ModuleType, types.FunctionType, types.MethodType, types.BuiltinFunctionType)
+    seen, stack = set(), [root]
+    while stack:
+        obj = stack.pop()
+        if id(obj) in seen or obj is None or isinstance(obj, (str, bytes, int, float, bool, np.ndarray, torch.Tensor)):
+            continue
+        seen.add(id(obj))
+        if isinstance(obj, dict):
+            stack.extend(obj.values())
+        elif isinstance(obj, (list, tuple, set)):
+            stack.extend(obj)
+        elif hasattr(obj, "__dict__") and not isinstance(obj, skip_types):
+            device = vars(obj).get("device")
+            if isinstance(device, str) and device != "cpu":
+                obj.device = "cpu"
+            elif isinstance(device, torch.device) and device.type != "cpu":
+                obj.device = torch.device("cpu")
+            stack.extend(vars(obj).values())
 
 
 def _share_search_space(generator, seed: int):
