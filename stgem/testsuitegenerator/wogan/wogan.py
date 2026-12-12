@@ -31,8 +31,7 @@ class WOGAN_TestSuiteGenerator(ExploreExploitOneGoal):
             
             network_type = "convolution" if has_signal_input else "dense"
             parameters = get_parameters("default", network_type=network_type)
-        TestSuiteGenerator.__init__(self, sut=sut, goal=goal, limit=limit, parameters=parameters)  # pylint: disable=non-parent-init-called
-
+        # Before TestSuiteGenerator.__init__: given a SUT, it calls setup, which uses these.
         self.random_generator = None
         self.generator_class = WOGAN
         self.generator = None
@@ -40,6 +39,8 @@ class WOGAN_TestSuiteGenerator(ExploreExploitOneGoal):
         self.random_search_limit = None
         # Default; generate_critical_tests and falsify set the caller's threshold.
         self.robustness_threshold = 0.0
+
+        TestSuiteGenerator.__init__(self, sut=sut, goal=goal, limit=limit, parameters=parameters)  # pylint: disable=non-parent-init-called
 
     def __str__(self):
         str1 = f"{self.random_search_proportion}"

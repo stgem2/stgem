@@ -23,6 +23,13 @@ def test_WOGAN():
         test_suite_generator=WOGAN_TestSuiteGenerator()
     )
 
+def test_WOGAN_constructed_with_sut_and_limit():
+    # The constructor calls setup when given a SUT; setup must find WOGAN's own attributes.
+    tsg = WOGAN_TestSuiteGenerator(sut=MO3D(), limit=ExecutionCount(30))
+    assert tsg.random_search_limit == (1 - tsg.random_search_proportion) * tsg.limit.remaining()
+    falsify(sut=MO3D(), formula="y1 > 10", limit=ExecutionCount(30), test_suite_generator=tsg)
+
+
 def test_WOGAN_generator_transfer():
     # Test transfering a WOGAN generator to a new instance of WOGAN.
     sut = MO3D()
