@@ -1,0 +1,97 @@
+"""Tests of the synthetic benchmark (benchmark/): every problem is well formed
+and falsifiable, and the harness and the report work end to end."""
+
+import json
+
+import numpy as np
+import pytest
+
+from benchmark.problem import LANDSCAPES
+from benchmark.problems import PROBLEMS, select
+from benchmark import report, run
+from stgem.monitor.stl import as_robustness_monitor
+from stgem.sut import as_SystemUnderTest
+
+IDS = list(PROBLEMS)
+
+
+def test_fifty_problems():
+    assert len(PROBLEMS) == 50
+    assert {p.landscape for p in PROBLEMS.values()} == set(LANDSCAPES)
+
+
+@pytest.mark.parametrize("pid", IDS)
+def test_witness_falsifies(pid):
+    # The witness proves that the problem is falsifiable: its robustness is
+    # strictly negative, so it is a counterexample whatever the threshold
+    # convention for robustness exactly 0.
+    problem = PROBLEMS[pid]
+    assert problem.robustness(problem.witness) < 0
+
+
+@pytest.mark.parametrize("pid", IDS)
+def test_random_inputs_are_valid(pid):
+    # Random inputs, including the corners of the input space, give outputs
+    # within the declared ranges (stgem raises otherwise) and a scaled
+    # robustness in [0, 1].
+    problem = PROBLEMS[pid]
+    sut = as_SystemUnderTest(problem.sut)
+    input_fv = sut.new_ifv()
+    monitor = as_robustness_monitor(problem.requirement, input_fv=input_fv, scale=True)
+    rng = np.random.default_rng(0)
+    d = input_fv.dimension
+    samples = [rng.uniform(-1, 1, d) for _ in range(5)] + [np.ones(d), -np.ones(d)]
+    for x in samples:
+        input_fv.set_packed(x)
+        output_fv, _ = sut.execute_test_fv(input_fv)
+        r = monitor(input_fv | output_fv)
+        assert 0 <= r <= 1
+
+
+def test_select():
+    assert [p.id for p in select(["sphere_d2"])] == ["sphere_d2"]
+    assert all(p.landscape == "plateau" for p in select(landscapes=["plateau"]))
+    with pytest.raises(ValueError):
+        select(["no_such_problem"])
+
+
+def test_harness_and_report(tmp_path, capsys, monkeypatch):
+    # CI sets CICD (faster stgem parameters), which the harness refuses.
+    monkeypatch.delenv("CICD", raising=False)
+    out = tmp_path / "random.jsonl"
+    argv = ["--algorithm", "Random", "--budget", "20", "--seeds", "2", "--workers", "2",
+            "--problems", "sphere_d2", "tank_low", "--out", str(out)]
+    run.main(argv)
+    records = run.load_records(out)
+    assert len(records) == 4
+    for r in records:
+        assert r["error"] is None
+        assert r["executed_tests"] <= 20
+        assert r["falsified"] == (r["min_robustness"] <= 0)
+        if r["falsified"]:
+            assert r["tests_to_falsify"] == r["executed_tests"]
+
+    # The same seed gives the same run.
+    again = run.run_one("sphere_d2", "Random", {}, 20, 1)
+    first = next(r for r in records if r["problem"] == "sphere_d2" and r["seed"] == 1)
+    assert again["min_robustness"] == first["min_robustness"]
+
+    # Runs already in the file are skipped.
+    run.main(argv)
+    assert len(run.load_records(out)) == 4
+
+    capsys.readouterr()
+    report.main([str(out)])
+    assert "falsification rate" in capsys.readouterr().out
+    report.main(["--compare", str(out), str(out)])
+    assert "0 problems worse" in capsys.readouterr().out
+
+
+def test_ogan_options_match_default():
+    # The OGAN factory with options builds the same algorithm as falsify's
+    # default, so a tuning experiment differs from the baseline only in what
+    # the options change.
+    default = run.run_one("sines_d3", "OGAN", {}, 40, 3)
+    rebuilt = run.run_one("sines_d3", "OGAN", {"model_parameters": {}}, 40, 3)
+    assert default["error"] is None and rebuilt["error"] is None
+    assert json.dumps(default["min_robustness"]) == json.dumps(rebuilt["min_robustness"])

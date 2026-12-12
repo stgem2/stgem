@@ -1,0 +1,129 @@
+# Synthetic falsification benchmark
+
+50 falsification problems written in Python only (no MATLAB), a harness that runs a falsification algorithm on them
+and records the results, and a report that summarizes and compares results. Use it to check that a change to stgem
+does not make falsification worse, and to develop and tune algorithms.
+
+## Problems
+
+A problem is a Python function, the system under test (SUT), and an STL requirement on its inputs and outputs. The
+problem files in [problems/](problems) contain only the SUTs and the requirements: nothing in them runs a
+falsification. Several problems share the same SUT with different requirements.
+
+Each problem also has a **witness**, an input that violates the requirement with a strictly negative robustness. It
+proves that the problem is falsifiable. `tests/synthetic_benchmark` checks every witness. The harness never shows
+the witness to the algorithm.
+
+The problems vary in three ways:
+
+- **Input dimension**: from 1 to 30 values. Signal inputs count one value per control point.
+- **Landscape**: how much the robustness tells the algorithm about where the falsifying inputs are.
+
+  | landscape | meaning | problems |
+  |---|---|---|
+  | smooth | robustness decreases steadily towards the falsifying inputs | 21 |
+  | multimodal | many local minima; the gradient helps locally | 12 |
+  | deceptive | the broad trend of the robustness leads away from the falsifying inputs | 6 |
+  | staircase | robustness is piecewise constant: coarse, step-wise information | 5 |
+  | plateau | robustness is flat almost everywhere: little or no information | 6 |
+
+- **Difficulty**: [calibration.json](calibration.json) gives, for each problem, the fraction of uniformly random
+  inputs that falsify it (estimated from 50 000 samples). It also gives the probability that random search succeeds
+  within 300 and 1500 tests. The problems range from sanity checks that random search almost always solves to
+  problems it practically never solves. Those can only be solved by an algorithm that uses the robustness.
+
+| file | SUT | inputs |
+|---|---|---|
+| [static_smooth.py](problems/static_smooth.py) | bowls, Rosenbrock, linear functions | 2-30 reals |
+| [static_multimodal.py](problems/static_multimodal.py) | stgem's demo function, Rastrigin, Ackley, Schwefel, ... | 1-6 reals |
+| [static_plateau.py](problems/static_plateau.py) | needles, a hole, a staircase, a combination lock, a gate | 3-6 reals |
+| [static_deceptive.py](problems/static_deceptive.py) | traps, a misleading slope, requirements on 2-3 outputs | 2-5 reals |
+| [tank.py](problems/tank.py) | water tank with inflow and valve | 2 signals, 12 values |
+| [oscillator.py](problems/oscillator.py) | lightly damped spring (resonance), pendulum swing-up | 1 signal, 20 values |
+| [transmission.py](problems/transmission.py) | car with a 4-speed automatic transmission | 2 signals, 12 values |
+| [thermostat.py](problems/thermostat.py) | room with radiator and on/off thermostat (hybrid) | 2 signals, 12 values |
+| [motor.py](problems/motor.py) | DC motor under PI control with saturation and windup | 2 signals, 10 values |
+| [logic.py](problems/logic.py) | pulse counter, sequence lock, debounce timer, bucket | 1 signal, 12-20 values |
+
+[PROBLEMS.md](PROBLEMS.md) lists every problem with its requirement and difficulty.
+
+## Running the benchmark
+
+From the repository root, in the stgem virtual environment:
+
+```shell
+# One algorithm, all problems, 10 seeds, 300 tests per run, results appended to a JSON lines file.
+python -m benchmark.run --algorithm OGAN --budget 300 --seeds 10 --workers 8 --out benchmark/results/ogan.jsonl
+
+# A subset of the problems.
+python -m benchmark.run --algorithm Random --problems 'sphere*' tank_low --out results/random.jsonl
+python -m benchmark.run --algorithm OGAN --landscapes smooth deceptive --out results/ogan-smooth.jsonl
+
+# Tuning: options are deep-merged into the algorithm's parameters. The label names the configuration in reports.
+python -m benchmark.run --algorithm OGAN --label ogan-de150 \
+    --options '{"model_parameters": {"train_settings": {"discriminator_epochs": 150}}}' --out results/de150.jsonl
+```
+
+The algorithms are listed in [algorithms.py](algorithms.py):
+
+- `Random`, `OGAN`, `WOGAN`, `BO` and `Diffusion` are what `stgem.task.falsify` does with that `exploit_generator`.
+  `OGAN` is falsify's default: 20 % random search, then OGAN.
+- `OGAN_TSG` is `OGAN_TestSuiteGenerator` with the "default" preset for the given budget.
+- A new algorithm needs no change to the benchmark: write a factory `factory(problem, budget, **options)` that
+  returns the keyword arguments for `falsify` (`{"exploit_generator": ...}` or `{"test_suite_generator": ...}`) and
+  pass `--algorithm mymodule:factory`.
+
+A run stops at the first falsifying test (robustness <= 0, stgem's convention) or when the budget is used. Runs
+execute in parallel processes, with one torch thread each. A run is identified by its problem, algorithm, options,
+budget and seed. Runs already in the output file are skipped, so an interrupted benchmark continues where it stopped.
+`--history` also stores the robustness of every test, for anytime-performance curves. The harness refuses to run
+when the `CICD` environment variable is set, because stgem then uses faster, different parameters.
+
+Each line of the output file is one run: `problem`, `landscape`, `input_dimension`, `algorithm`, `options`,
+`budget`, `seed`, `falsified`, `tests_to_falsify` (1-based index of the first falsifying test), `executed_tests`,
+`min_robustness` (scaled, as the algorithm sees it), `wall_time_s`, `error`, the stgem version and commit, the host
+and the time.
+
+Same seed, same machine, same result: the runs are deterministic. Results differ slightly between machines (torch
+numerics), so compare runs made on the same machine.
+
+## Reports
+
+```shell
+# Summary: one column per configuration, "falsified/runs (median tests to falsify)" per problem,
+# and the falsification rate over all problems and per landscape.
+python -m benchmark.report results/ogan.jsonl results/random.jsonl [--markdown]
+
+# Regression check: is the candidate worse than the baseline on some problem?
+python -m benchmark.report --compare results/main-ogan.jsonl results/branch-ogan.jsonl --fail-on-regression
+```
+
+The comparison uses two one-sided tests per problem. A Fisher exact test asks whether the candidate falsifies less
+often. A Mann-Whitney U test asks whether it needs more tests, counting a failed run as budget + 1. With 50 problems,
+a few flags are expected by chance at alpha = 0.05: rerun a flagged problem with more seeds before believing it.
+
+To check a change to stgem: run the same algorithm, budget and seeds on main and on the branch, on the same machine,
+then compare. 10 seeds detect large regressions; 30 seeds detect smaller ones. With OGAN at a budget of 300, one run
+takes 10-60 s, so 50 problems x 10 seeds take about 20-30 minutes on 14 cores.
+
+## Calibration
+
+```shell
+python -m benchmark.calibrate --samples 50000 [--problems ...]
+```
+
+This samples each problem uniformly at random and updates [calibration.json](calibration.json). Run it after adding
+or changing a problem. It also records how informative the robustness is: its quantiles and its number of distinct
+values over the samples.
+
+## Adding a problem
+
+1. Write the SUT as a Python function with stgem feature annotations, in an existing file of `problems/` or a new
+   one (add new files to `MODULES` in `problems/__init__.py`). A signal input arrives as its control points: call
+   `benchmark.problem.signal(feature, control_points)` to get the sampled signal. Declare output ranges that are
+   never exceeded: stgem raises an error for an output outside its range, and the ranges scale the robustness.
+2. Add a `Problem` with a unique id, the requirement, a witness and the landscape. For an integer output, use a
+   threshold halfway between integers (`count < 4.5`). Otherwise reaching the threshold exactly gives robustness 0,
+   and the witness test requires a strictly negative robustness.
+3. Run `pytest tests/synthetic_benchmark` and `python -m benchmark.calibrate --problems <id>`, then update
+   PROBLEMS.md (`python -m benchmark.problems_table > benchmark/PROBLEMS.md`).

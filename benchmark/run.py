@@ -1,0 +1,199 @@
+"""Run a falsification algorithm on the benchmark problems and record the results.
+
+Each run is one problem, one algorithm and one seed. It stops at the first
+falsifying test or when the budget of executed tests is used up. Every run
+appends one JSON line to the output file, so an interrupted benchmark can be
+continued: runs already in the file (same problem, algorithm, options, budget
+and seed) are skipped.
+
+usage:
+    python -m benchmark.run --algorithm OGAN --budget 300 --seeds 10 --workers 8 \\
+        --out benchmark/results/ogan.jsonl [--problems 'sphere*' tank_low] [--landscapes smooth]
+        [--options '{"model_parameters": {"train_settings": {"discriminator_epochs": 150}}}']
+        [--label my-experiment] [--history]
+
+Algorithms: see benchmark/algorithms.py (Random, OGAN, OGAN_TSG, WOGAN, BO,
+Diffusion) or give module:function. Summarize the results with
+python -m benchmark.report.
+"""
+
+import argparse
+import contextlib
+import io
+import json
+import os
+import platform
+import socket
+import subprocess
+import sys
+import time
+import traceback
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from datetime import datetime, timezone
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+
+
+def git_commit() -> str | None:
+    """The commit of the stgem checkout, with '+dirty' if it has changes."""
+    try:
+        commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=REPO, capture_output=True,
+                                text=True, check=True).stdout.strip()
+        dirty = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=REPO,
+                               capture_output=True, text=True, check=True).stdout.strip()
+        return commit + ("+dirty" if dirty else "")
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
+def run_key(record: dict) -> tuple:
+    """What identifies a run: the same key means the same experiment."""
+    return (record["problem"], record["algorithm"], json.dumps(record["options"], sort_keys=True),
+            record["budget"], record["seed"])
+
+
+def _init_worker():
+    # One thread per run: runs are parallelized over processes instead.
+    os.environ["OMP_NUM_THREADS"] = "1"
+    os.environ["MKL_NUM_THREADS"] = "1"
+    import torch  # pylint: disable=import-outside-toplevel
+    torch.set_num_threads(1)
+    import stgem.logging  # pylint: disable=import-outside-toplevel
+    # No progress bars.
+    stgem.logging.basicConfig(stgem.logging.WARNING)
+
+
+def run_one(problem_id: str, algorithm: str, options: dict, budget: int, seed: int,
+            history: bool = False) -> dict:
+    """Run one falsification and return its record."""
+    import numpy as np  # pylint: disable=import-outside-toplevel
+    from stgem.limit import ExecutionCount  # pylint: disable=import-outside-toplevel
+    from stgem.task import falsify  # pylint: disable=import-outside-toplevel
+    from benchmark.algorithms import get_factory  # pylint: disable=import-outside-toplevel
+    from benchmark.problems import PROBLEMS  # pylint: disable=import-outside-toplevel
+
+    problem = PROBLEMS[problem_id]
+    record = {
+        "problem": problem_id,
+        "landscape": problem.landscape,
+        "input_dimension": problem.input_dimension,
+        "algorithm": algorithm,
+        "options": options,
+        "budget": budget,
+        "seed": seed,
+    }
+    start = time.perf_counter()
+    try:
+        kwargs = get_factory(algorithm)(problem, budget, **options)
+        # falsify prints a summary of the run; keep the worker quiet.
+        with contextlib.redirect_stdout(io.StringIO()):
+            _, results, _ = falsify(problem.sut, problem.requirement, limit=ExecutionCount(budget), seed=seed,
+                                    **kwargs)
+        robustness = results["robustness"].to_numpy(dtype=float)
+        falsifying = np.flatnonzero(robustness <= 0)
+        record.update({
+            "falsified": bool(len(falsifying) > 0),
+            # 1-based index of the first falsifying test, None if not falsified.
+            "tests_to_falsify": int(falsifying[0]) + 1 if len(falsifying) else None,
+            "executed_tests": int(len(robustness)),
+            "min_robustness": float(robustness.min()),
+            "error": None,
+        })
+        if history:
+            record["robustness_history"] = [round(float(r), 5) for r in robustness]
+    except Exception as e:  # pylint: disable=broad-except
+        record.update({"falsified": None, "tests_to_falsify": None, "executed_tests": None,
+                       "min_robustness": None, "error": f"{type(e).__name__}: {e}",
+                       "traceback": traceback.format_exc()})
+    record["wall_time_s"] = round(time.perf_counter() - start, 3)
+    return record
+
+
+def load_records(path: Path) -> list:
+    if not path.exists():
+        return []
+    records = []
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                records.append(json.loads(line))
+    return records
+
+
+def main(argv=None):
+    from benchmark.problems import select  # pylint: disable=import-outside-toplevel
+
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--algorithm", required=True, help="A name from benchmark/algorithms.py or module:function.")
+    parser.add_argument("--options", default="{}", help="JSON object passed to the algorithm factory.")
+    parser.add_argument("--budget", type=int, default=300, help="Maximum executed tests per run (default 300).")
+    parser.add_argument("--seeds", type=int, default=10, help="Number of seeds per problem (default 10).")
+    parser.add_argument("--first-seed", type=int, default=1, help="Seeds are first-seed, first-seed + 1, ...")
+    parser.add_argument("--problems", nargs="*", default=None, help="Problem ids or glob patterns (default all).")
+    parser.add_argument("--landscapes", nargs="*", default=None, help="Only problems with these landscapes.")
+    parser.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1))
+    parser.add_argument("--out", type=Path, required=True, help="JSON lines file; new runs are appended.")
+    parser.add_argument("--label", default=None, help="Free text stored with every run, e.g. the experiment name.")
+    parser.add_argument("--history", action="store_true", help="Store the robustness of every test.")
+    args = parser.parse_args(argv)
+
+    if os.getenv("CICD") is not None:
+        sys.exit("The CICD environment variable is set: stgem would use faster, different parameters. Unset it.")
+
+    options = json.loads(args.options)
+    if not isinstance(options, dict):
+        sys.exit("--options must be a JSON object.")
+    problems = select(args.problems, args.landscapes)
+    seeds = range(args.first_seed, args.first_seed + args.seeds)
+
+    done = {run_key(r) for r in load_records(args.out) if r.get("error") is None}
+    todo = []
+    for problem in problems:
+        for seed in seeds:
+            key = (problem.id, args.algorithm, json.dumps(options, sort_keys=True), args.budget, seed)
+            if key not in done:
+                todo.append((problem.id, seed))
+    print(f"{len(problems)} problems x {len(seeds)} seeds: {len(todo)} runs to do, "
+          f"{len(problems) * len(seeds) - len(todo)} already in {args.out}.")
+    if not todo:
+        return
+
+    from importlib.metadata import version  # pylint: disable=import-outside-toplevel
+    context = {
+        "label": args.label,
+        "stgem_version": version("stgem"),
+        "stgem_commit": git_commit(),
+        "host": socket.gethostname(),
+        "python": platform.python_version(),
+    }
+
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    start = time.perf_counter()
+    finished = falsified = errors = 0
+    with ProcessPoolExecutor(max_workers=args.workers, initializer=_init_worker) as pool, \
+            open(args.out, "a", encoding="utf-8") as out:
+        futures = [pool.submit(run_one, pid, args.algorithm, options, args.budget, seed, args.history)
+                   for pid, seed in todo]
+        for future in as_completed(futures):
+            record = future.result()
+            record.update(context)
+            record["finished_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            out.write(json.dumps(record) + "\n")
+            out.flush()
+            finished += 1
+            falsified += bool(record["falsified"])
+            errors += record["error"] is not None
+            status = "ERROR " + record["error"] if record["error"] else (
+                f"falsified at test {record['tests_to_falsify']}" if record["falsified"]
+                else f"not falsified, min robustness {record['min_robustness']:.4f}")
+            print(f"[{finished}/{len(todo)} {time.perf_counter() - start:7.0f}s] {record['problem']} "
+                  f"seed {record['seed']}: {status} ({record['wall_time_s']:.1f}s)", flush=True)
+
+    print(f"Done: {finished} runs, {falsified} falsified, {errors} errors, "
+          f"{time.perf_counter() - start:.0f}s. Results in {args.out}.")
+
+
+if __name__ == "__main__":
+    main()
