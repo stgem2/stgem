@@ -305,7 +305,11 @@ class _Worker:
         self.index = index
         self.num_workers = num_workers
         self.draws = {}  # Halton/LHS draws per model, see _stride_samplers.
-        self.sut = sut_factory() if sut_factory is not None else sut
+        if sut_factory is not None:
+            from stgem.sut import as_SystemUnderTest  # pylint: disable=import-outside-toplevel
+            # As the driver does with its SUT: a plain Python function becomes a SystemUnderTest.
+            sut = as_SystemUnderTest(sut_factory())
+        self.sut = sut
         self.goal = goal
         self.queue = queue
         self.tests_per_generator = tests_per_generator

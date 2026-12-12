@@ -211,6 +211,14 @@ class _FakeQueue:
         self.remote = self.items.append
 
 
+@pytest.mark.distributed
+def test_sut_factory_may_return_a_function(f1, local_ray):  # pylint: disable=unused-argument
+    # falsify accepts a plain function as the SUT, so a factory may return one too.
+    _, results, _ = falsify(f1, "result > 0", limit=ExecutionCount(6), seed=3,
+                            distributed=DistributedOptions(num_workers=2, sut_factory=lambda: f1))
+    assert 1 <= len(results) <= 6
+
+
 def _slow(x1: Real(min_value=0, max_value=1)) -> Real("result", min_value=0, max_value=1):
     time.sleep(2)
     return x1
