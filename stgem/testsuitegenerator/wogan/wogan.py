@@ -72,7 +72,8 @@ class WOGAN_TestSuiteGenerator(ExploreExploitOneGoal):
         self.perform_generator_training = False
         self.never_trained = True
         self.not_trained_count = 0
-    
+        self.tests_at_last_training = None
+
     def _initialize_random_generator(self):
         if "random_search" not in self.parameters or self.random_search == "uniform":
             self.random_generator = RandomGenerator(Uniform())
@@ -115,6 +116,7 @@ class WOGAN_TestSuiteGenerator(ExploreExploitOneGoal):
                 self.perform_generator_training = False
                 self.never_trained = True
                 self.not_trained_count = 0
+                self.tests_at_last_training = None
         else:
             self.generator = generator
             self.generator.search_space = self.search_space
@@ -122,6 +124,19 @@ class WOGAN_TestSuiteGenerator(ExploreExploitOneGoal):
             self.perform_generator_training = False
             self.never_trained = True
             self.not_trained_count = 0
+            self.tests_at_last_training = None
+
+    def _due_for_training(self) -> bool:
+        """Train when train_delay tests have been recorded since the last training. Counting
+        recorded tests, not calls, keeps the rule the same when one call covers a batch of
+        tests (distributed runs); in a sequential run each call records one test."""
+        if self.never_trained:
+            return True
+        trained_at = getattr(self, "tests_at_last_training", None)
+        if trained_at is None:
+            # A checkpoint from an older version, which counted calls.
+            return self.not_trained_count >= self.train_delay - 1
+        return self.search_space.recorded_inputs - trained_at >= self.train_delay
 
     def select_generator(self):
         if self.limit.remaining() > self.random_search_limit:
@@ -129,7 +144,7 @@ class WOGAN_TestSuiteGenerator(ExploreExploitOneGoal):
             self.perform_generator_training = False
         else:
             generator = self.generator
-            self.perform_generator_training = self.never_trained or self.not_trained_count >= self.train_delay - 1
+            self.perform_generator_training = self._due_for_training()
 
         return generator
 
@@ -141,14 +156,20 @@ class WOGAN_TestSuiteGenerator(ExploreExploitOneGoal):
 
             remaining = self.limit.remaining()
 
+            recorded = self.search_space.recorded_inputs
+            trained_at = getattr(self, "tests_at_last_training", None)
             if self.never_trained:
                 latest = []
             else:
-                latest = [self.search_space.recorded_inputs - 1 - i for i in range(self.train_delay)]
+                # All tests recorded since the last training: train_delay of them in a
+                # sequential run, possibly more when a batch arrives at once.
+                new_tests = self.train_delay if trained_at is None else recorded - trained_at
+                latest = [recorded - 1 - i for i in range(new_tests)]
 
             training_performance = generator.train(self.search_space.known_inputs(), self.search_space.known_outputs(), remaining, latest=latest)
 
             self.not_trained_count = 0
+            self.tests_at_last_training = recorded
             self.perform_generator_training = False
             self.never_trained = False
         else:

@@ -93,9 +93,32 @@ class OGAN_TestSuiteGenerator(ExploreExploitOneGoal):
         self.perform_generator_training = False
         self.never_trained = True
         self.not_trained_count = 0
-    
+        self.tests_at_last_training = None
+        self.ogan_phase_start = None
+
     def set_generator(self, random_generator=None, generator=None):
         raise NotImplementedError()
+
+    def _due_for_training(self) -> bool:
+        """Train when train_delay tests have been recorded since the last training. Counting
+        recorded tests, not calls, keeps the rule the same when one call covers a batch of
+        tests (distributed runs); in a sequential run each call records one test."""
+        if self.never_trained:
+            return True
+        trained_at = getattr(self, "tests_at_last_training", None)
+        if trained_at is None:
+            # A checkpoint from an older version, which counted calls.
+            return self.not_trained_count >= self.train_delay - 1
+        return self.search_space.recorded_inputs - trained_at >= self.train_delay
+
+    def _warm_up_over(self, selected: int) -> bool:
+        """True once more than exploration_warm_up tests have been recorded since the model
+        phase began (``selected``: the model generator's selection count, for checkpoints
+        from older versions and sequential equivalence)."""
+        recorded = self.search_space.recorded_inputs
+        if getattr(self, "ogan_phase_start", None) is None:
+            self.ogan_phase_start = recorded - selected
+        return recorded - self.ogan_phase_start > self.exploration_warm_up
 
     def select_generator(self):
         if self.limit.remaining() > self.random_search_limit:
@@ -106,13 +129,13 @@ class OGAN_TestSuiteGenerator(ExploreExploitOneGoal):
             # generator (uniform random search) is used according to this
             # probability instead of the OGAN generator. During the warm-up
             # period only OGAN generator is selected.
-            if (self.random_exploration and self.ogan_selected > self.exploration_warm_up and
+            if (self.random_exploration and self._warm_up_over(self.ogan_selected) and
                     self.search_space.get_rng("numpy").uniform() <= self.random_exploration_probability):
                 generator = self.explore_generator
                 self.perform_generator_training = False
             else:
                 generator = self.ogan_generator
-                self.perform_generator_training = self.never_trained or self.not_trained_count >= self.train_delay - 1
+                self.perform_generator_training = self._due_for_training()
                 self.never_trained = False
                 self.ogan_selected += 1
 
@@ -125,6 +148,7 @@ class OGAN_TestSuiteGenerator(ExploreExploitOneGoal):
                     model.reset()
             training_performance = generator.train_on_search_space(remaining=self.limit.remaining())
             self.not_trained_count = 0
+            self.tests_at_last_training = self.search_space.recorded_inputs
 
             self.perform_generator_training = False
         else:
