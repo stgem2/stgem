@@ -104,6 +104,7 @@ def test_gpu_trained_diffusion_runs_on_a_cpu_worker():
     assert g2.models[0].modelDDPM.device == "cpu"
 
 
+@needs_ray
 def test_halton_survives_pickling():
     cloudpickle = ray.cloudpickle
     h = RandomGenerator(models=Halton())
