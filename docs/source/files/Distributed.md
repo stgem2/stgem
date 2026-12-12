@@ -47,6 +47,12 @@ campaign seed, the worker index and the generator version.
   a Slurm array job on a cluster).
 - Each retraining sees `batch_size` new results at once rather than one, so a distributed
   campaign may need more tests than a sequential one to falsify. Compare on your problem.
+- A model that is trained on rather than reset (as OGAN in `falsify`) gets one training per
+  batch instead of one per test. More training per retraining can make up for it: for OGAN,
+  raise `discriminator_epochs` in the model's `train_settings`. In one experiment (demo
+  function, 0.2 s per test, 45 s per campaign, 12 seeds, 10 workers), 150 discriminator
+  epochs instead of the default 15 falsified 11 campaigns instead of 9. Sequential OGAN
+  gained as well, from 5 to 10, so tune this on your problem in both modes.
 
 ## Limitations
 
