@@ -127,3 +127,21 @@ values over the samples.
    and the witness test requires a strictly negative robustness.
 3. Run `pytest tests/synthetic_benchmark` and `python -m benchmark.calibrate --problems <id>`, then update
    PROBLEMS.md (`python -m benchmark.problems_table > benchmark/PROBLEMS.md`).
+
+## Baseline results
+
+[results/](results) holds the first baselines, made on a MacBook (14 workers) at commit 6f4b3e3 of main
+(stgem 2.1.4), 10 seeds, budget 300:
+
+| configuration | falsification rate | mean tests per run | wall time per run |
+|---|---|---|---|
+| Random (`random-300.jsonl`) | 0.20 | 268 | 0.6 s |
+| OGAN, falsify's default (`ogan-300.jsonl`) | 0.50 | 190 | 38 s |
+
+OGAN is far better than random search on smooth problems, and worse on several plateau and deceptive ones. No
+algorithm solved 8 problems in these runs (e.g. sphere_d10, rastrigin_d2, spring_decay, car_rpm_speed); they leave
+room for better algorithms.
+
+The 11 OGAN runs on pendulum_half and pendulum_swing_up that end in an AssertionError are an stgem bug, not a
+benchmark problem. OGAN's float32 outputs of exactly -1 or 1 pack back to just outside [-1, 1] for some input ranges,
+and `SearchSpace.record` then fails. With that fixed, OGAN falsifies 18 of the 20 pendulum runs.

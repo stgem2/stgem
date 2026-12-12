@@ -110,7 +110,8 @@ def run_one(problem_id: str, algorithm: str, options: dict, budget: int, seed: i
     return record
 
 
-def load_records(path: Path) -> list:
+def load_records(path) -> list:
+    path = Path(path)
     if not path.exists():
         return []
     records = []
