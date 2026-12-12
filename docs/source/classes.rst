@@ -14,3 +14,4 @@ These are the main classes in stgem
    limit
    testgenerator
    testsuitegenerator
+   distributed
