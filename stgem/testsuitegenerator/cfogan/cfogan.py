@@ -215,6 +215,8 @@ class ContinousFalsification_TestSuiteGenerator(OGAN_TestSuiteGenerator):
         self.perform_generator_training = False
         self.never_trained = True
         self.not_trained_count = 0
+        self.tests_at_last_training = None
+        self.ogan_phase_start = None
 
     def get_generator(self):
         """Returns the underlying ContinousFalsification generator."""
@@ -235,14 +237,14 @@ class ContinousFalsification_TestSuiteGenerator(OGAN_TestSuiteGenerator):
         else:
             if (
                 self.random_exploration
-                and self.cfogan_selected > self.exploration_warm_up
+                and self._warm_up_over(self.cfogan_selected)
                 and self.search_space.get_rng("numpy").uniform() <= self.random_exploration_probability
             ):
                 generator = self.explore_generator
                 self.perform_generator_training = False
             else:
                 generator = self.cfogan_generator
-                self.perform_generator_training = self.never_trained or self.not_trained_count >= self.train_delay - 1
+                self.perform_generator_training = self._due_for_training()
                 self.never_trained = False
                 self.cfogan_selected += 1
     
