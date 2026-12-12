@@ -54,6 +54,10 @@ dependencies = [
 
 ]
 
+[project.optional-dependencies]
+# Distributed test execution (stgem.distributed).
+distributed = ["ray>=2.35"]
+
 [project.urls]
 Homepage = "https://github.com/stgem2/stgem"
 Issues = "https://github.com/stgem2/stgem/issues"
@@ -75,4 +79,5 @@ markers = [
     "slow: takes more than ~10 s (model training, long falsification runs)",
     "benchmark: long benchmark runs rather than unit tests",
     "needs_models: requires the archcomp24models repository cloned as models/",
+    "distributed: starts a local Ray cluster (needs the distributed extra)",
 ]
