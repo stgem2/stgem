@@ -92,7 +92,8 @@ def falsify(sut,  # pylint: disable=too-many-positional-arguments,too-many-argum
             checkpoint_name: str | None = None,
             strict_horizon_check: bool | None = None,
             sampling_period: float | None = None,
-            scale: bool = True):
+            scale: bool = True,
+            distributed=None):
     """Attempts to falsify an STL formula for a given system under test. Uses
     either a provided test suite generator or a test generator. The default
     test generator used is OGAN.
@@ -127,6 +128,10 @@ def falsify(sut,  # pylint: disable=too-many-positional-arguments,too-many-argum
             Defaults to None.
         sampling_period (float | None, optional): Specifies the sampling period
             when the STL formula is given as a string. Defaults to None.
+        distributed (DistributedOptions | None, optional): Execute the tests
+            of this campaign in parallel worker processes with Ray (see
+            stgem.distributed). Cannot be combined with checkpoint_name.
+            Defaults to None: sequential execution.
 
     Returns:
         Results of generate_critical_tests() with limit = 1, i.e., one critical
@@ -165,8 +170,8 @@ def falsify(sut,  # pylint: disable=too-many-positional-arguments,too-many-argum
         checkpoint_name=checkpoint_name,
         strict_horizon_check=strict_horizon_check,
         sampling_period=sampling_period,
-        scale=scale
-
+        scale=scale,
+        distributed=distributed
     )
 
 
@@ -180,8 +185,9 @@ def generate_critical_tests(sut: SystemUnderTest,  # pylint: disable=too-many-po
                             rng: RandomGenerator | None = None,
                             checkpoint_name: str | None = None,
                             strict_horizon_check: bool | None = None,
-                            sampling_period: float | None = None, 
-                            scale: bool = True):
+                            sampling_period: float | None = None,
+                            scale: bool = True,
+                            distributed=None):
     """Generates critical tests for a given system under test and STL formula.
     Uses either a provided test suite generator or a test generator. The
     default test generator used is OGAN.
@@ -218,6 +224,10 @@ def generate_critical_tests(sut: SystemUnderTest,  # pylint: disable=too-many-po
             Defaults to None.
         sampling_period (float | None, optional): Specifies the sampling period
             when the STL formula is given as a string. Defaults to None.
+        distributed (DistributedOptions | None, optional): Execute the tests
+            of this campaign in parallel worker processes with Ray (see
+            stgem.distributed). Cannot be combined with checkpoint_name.
+            Defaults to None: sequential execution.
 
     Returns:
         Tuple containing critical results, all results, and the tester object.
@@ -229,6 +239,9 @@ def generate_critical_tests(sut: SystemUnderTest,  # pylint: disable=too-many-po
 
     if isinstance(limit, int):
         limit = ExecutionCount(limit)
+
+    if distributed is not None and checkpoint_name is not None:
+        raise ValueError("Checkpoints are not supported in distributed runs.")
 
     if generator is not None and test_suite_generator is not None:
         raise ValueError("Specify either a generator or a test suite generator.")
@@ -267,7 +280,12 @@ def generate_critical_tests(sut: SystemUnderTest,  # pylint: disable=too-many-po
 
     start = time.time()
     print(f"\nAttempting to falsify {formula} using {tsg} ")
-    results = run(tsg, checkpoint_name=checkpoint_name)
+    if distributed is not None:
+        # Imported here so that Ray is loaded only for distributed runs.
+        from stgem.distributed import run_distributed  # pylint: disable=import-outside-toplevel
+        results = run_distributed(tsg, distributed)
+    else:
+        results = run(tsg, checkpoint_name=checkpoint_name)
     end = time.time()
 
     print(f"{len(results)} tests generated and executed in {end - start:.2f} seconds, {len(results) / (end - start):.2f} tests/s.")
@@ -281,7 +299,7 @@ def generate_critical_tests(sut: SystemUnderTest,  # pylint: disable=too-many-po
         print(f"Found 1 {what} for formula {formula}.")
     else:
         what = what + "s"
-        print(f"Found {len(critical_results)} {what} for formula {formula}, {100*len(critical_results) / len(results):.2f}% of all executed tests")
+        print(f"Found {len(critical_results)} {what} for formula {formula}, {100*len(critical_results) / max(1, len(results)):.2f}% of all executed tests")
     pd.option_context("display.max_cols", None)
     pd.option_context("display.max_rows", None)
     pd.set_option("display.width", None)
