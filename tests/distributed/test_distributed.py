@@ -235,6 +235,29 @@ def test_diffusion_runs_distributed(f1, local_ray):  # pylint: disable=unused-ar
     assert "Diffusion" in set(results["generator"])
 
 
+def test_finished_updates_do_not_pile_up():
+    """A stand-in for Ray, deterministic: results are already waiting when the driver asks."""
+    from types import SimpleNamespace  # pylint: disable=import-outside-toplevel
+    from stgem.distributed import _wait_for_batch  # pylint: disable=import-outside-toplevel
+
+    class FakeRay:  # pylint: disable=too-few-public-methods
+        exceptions = SimpleNamespace(RayActorError=type("RayActorError", (Exception,), {}),
+                                     RayError=type("RayError", (Exception,), {}))
+
+        @staticmethod
+        def wait(refs, num_returns, timeout):  # pylint: disable=unused-argument
+            return list(refs[:num_returns]), list(refs[num_returns:])  # Everything is finished.
+
+        @staticmethod
+        def get(ref):
+            return [0, 1, 2] if ref == "batch" else True
+
+    queue = SimpleNamespace(get=SimpleNamespace(remote=lambda n: "batch"))
+    updates = [f"update {i}" for i in range(50)]
+    assert _wait_for_batch(FakeRay, queue, 3, [], updates, ExecutionCount(100)) == [0, 1, 2]
+    assert not updates
+
+
 @pytest.mark.distributed
 def test_sut_factory_may_return_a_function(f1, local_ray):  # pylint: disable=unused-argument
     # falsify accepts a plain function as the SUT, so a factory may return one too.

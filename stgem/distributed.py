@@ -531,24 +531,31 @@ def _wait_for_batch(ray, queue, batch_size, workers, updates, limit, check_every
     then, that all workers are alive. ``updates`` is pruned of the updates that succeeded.
     Returns an empty batch if the limit is reached while waiting (a time limit).
     """
+    def check_finished_updates():
+        # All finished updates at once: otherwise the list grows by num_workers per version.
+        if not updates:
+            return
+        finished, pending = ray.wait(updates, num_returns=len(updates), timeout=0)
+        updates[:] = pending
+        for ref in finished:
+            try:
+                ray.get(ref)
+            except ray.exceptions.RayActorError as e:
+                raise RuntimeError(f"A worker died: {e}") from e
+            except ray.exceptions.RayError as e:
+                raise RuntimeError(f"A worker could not load the generator: {e}") from e
+
     future = queue.get.remote(batch_size)
     last_check = time.monotonic()
     while True:
+        check_finished_updates()
         ready, _ = ray.wait([future] + updates, num_returns=1, timeout=1.0)
         if future in ready:
             return ray.get(future)
         if limit.finished():
             return []
         if ready:
-            for ref in ready:
-                updates.remove(ref)
-                try:
-                    ray.get(ref)
-                except ray.exceptions.RayActorError as e:
-                    raise RuntimeError(f"A worker died: {e}") from e
-                except ray.exceptions.RayError as e:
-                    raise RuntimeError(f"A worker could not load the generator: {e}") from e
-            continue
+            continue  # Finished updates: checked at the top of the loop.
         if time.monotonic() - last_check < check_every:
             continue
         last_check = time.monotonic()
