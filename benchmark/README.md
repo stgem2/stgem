@@ -176,18 +176,25 @@ values over the samples.
 
 ## Baseline results
 
-[results/](results) holds the first baselines, made on a MacBook (14 workers) at commit 6f4b3e3 of main
-(stgem 2.1.4), 10 seeds, budget 300:
+[results/](results) holds the baselines, made on a MacBook (14 workers) with the stgem code of commit 6f4b3e3 of
+main (stgem 2.1.4), 30 seeds, budget 300. Seeds 1-10 were run at benchmark commit 2823e02 and seeds 11-30 at 98aed4f;
+the two differ only in the benchmark files, not in stgem.
 
 | configuration | falsification rate | mean tests per run | wall time per run |
 |---|---|---|---|
-| Random (`random-300.jsonl`) | 0.20 | 268 | 0.6 s |
-| OGAN, falsify's default (`ogan-300.jsonl`) | 0.50 | 190 | 38 s |
+| Random (`random-300.jsonl`) | 0.18 | 270 | 0.5 s |
+| OGAN, falsify's default (`ogan-300.jsonl`) | 0.49 | 193 | 39 s |
 
-OGAN is far better than random search on smooth problems, and worse on several plateau and deceptive ones. No
-algorithm solved 8 problems in these runs (e.g. sphere_d10, rastrigin_d2, spring_decay, car_rpm_speed); they leave
-room for better algorithms.
+Falsification rate per landscape (Random / OGAN): smooth 0.17 / 0.61, multimodal 0.18 / 0.48, staircase 0.11 / 0.36,
+plateau 0.29 / 0.36, deceptive 0.19 / 0.30.
 
-The 11 OGAN runs on pendulum_half and pendulum_swing_up that end in an AssertionError are an stgem bug, not a
-benchmark problem. OGAN's float32 outputs of exactly -1 or 1 pack back to just outside [-1, 1] for some input ranges,
-and `SearchSpace.record` then fails. With that fixed, OGAN falsifies 18 of the 20 pendulum runs.
+OGAN is far better than random search on smooth problems, and less so on plateau and deceptive ones. On hole_d3 it
+is significantly worse than random search (after Holm's correction); rosenbrock_d2, trap_d2 and room_heater_on are
+marked worse without correction. Neither algorithm solved 5 problems in any run (sphere_d20, ellipsoid_d6,
+rastrigin_d6, spring_decay, car_rpm_speed); they leave room for better algorithms.
+
+39 of the 60 OGAN runs on pendulum_half and pendulum_swing_up end in an AssertionError, an stgem bug and not a
+benchmark problem: OGAN's float32 outputs of exactly -1 or 1 pack back to just outside [-1, 1] for some input ranges,
+and `SearchSpace.record` then fails (stgem issue #23, fixed by PR #24). The report ignores those runs, so the
+pendulum rates above count only the runs that finished, and they are probably too optimistic. Rerun the OGAN
+baseline once the fix is merged.
