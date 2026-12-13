@@ -165,6 +165,14 @@ def test_explore_exploit_rejects_bad_options(options):
         algorithms.explore_exploit(PROBLEMS["tank_low"], 50, **options)
 
 
+def test_alpha_warning():
+    assert algorithms.alpha_warning("Diffusion", {})
+    assert algorithms.alpha_warning("Diffusion_TSG", {})
+    assert algorithms.alpha_warning("ExploreExploit", {"generator": "Diffusion"})
+    assert algorithms.alpha_warning("ExploreExploit", {"generator": "WOGAN"}) is None
+    assert algorithms.alpha_warning("OGAN", {}) is None
+
+
 def test_factory_source():
     source = algorithms.factory_source("OGAN")
     assert source["factory"] == "benchmark.algorithms:ogan" and len(source["factory_sha256"]) == 12

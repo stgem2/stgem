@@ -70,6 +70,9 @@ explore-exploit suite generators accept any test generator, while the others bui
 
 - `Random`, `OGAN`, `WOGAN`, `BO` and `Diffusion` are what `stgem.task.falsify` does with that `exploit_generator`.
   `OGAN` is falsify's default: 20 % random search, then OGAN.
+- Diffusion (`Diffusion`, `Diffusion_TSG`, and `ExploreExploit` with `"generator": "Diffusion"`) is **alpha**: a
+  draft in stgem. It runs, and the harness warns when it is used, but its results do not represent a finished
+  algorithm.
 - `ExploreExploit` puts any test generator inside an explore-exploit suite generator. Its options:
   - `generator`: `Random`, `OGAN` (default), `WOGAN`, `Diffusion` or `BO`;
   - `generator_parameters` and `model_parameters`: deep-merged into the defaults that falsify uses;

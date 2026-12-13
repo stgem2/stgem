@@ -146,6 +146,10 @@ def main(argv=None):
     options = json.loads(args.options)
     if not isinstance(options, dict):
         sys.exit("--options must be a JSON object.")
+    from benchmark.algorithms import alpha_warning  # pylint: disable=import-outside-toplevel
+    warning = alpha_warning(args.algorithm, options)
+    if warning:
+        print(f"Warning: {warning}", file=sys.stderr)
     problems = select(args.problems, args.landscapes)
     seeds = range(args.first_seed, args.first_seed + args.seeds)
 

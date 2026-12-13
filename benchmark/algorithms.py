@@ -126,8 +126,9 @@ def make_generator(problem, name, generator_parameters=None, model_parameters=No
 def explore_exploit(problem, budget, **options):
     """Any test generator inside an explore-exploit suite generator. Options:
 
-    generator: "Random", "OGAN" (default), "WOGAN", "Diffusion" or "BO", the
-        exploit generator; exploration is always uniform random search.
+    generator: "Random", "OGAN" (default), "WOGAN", "Diffusion" (alpha, a
+        draft) or "BO", the exploit generator; exploration is always uniform
+        random search.
     generator_parameters, model_parameters: deep-merged into the generator's
         defaults (the ones falsify() uses).
     suite: "explore_exploit" (default; ExploreExploitOneGoal, what falsify()
@@ -166,7 +167,7 @@ def wogan_tsg(problem, budget, **options):
 
 def diffusion_tsg(problem, budget, **options):
     """Diffusion_TestSuiteGenerator with its "default" preset; options are
-    deep-merged into the preset."""
+    deep-merged into the preset. Alpha: the Diffusion generator is a draft."""
     from stgem.testsuitegenerator.diffusion import Diffusion_TestSuiteGenerator, get_parameters  # pylint: disable=import-outside-toplevel
 
     parameters = deep_merge(get_parameters("default", network_type=_network_type(problem)), options)
@@ -201,7 +202,8 @@ def bayesian_optimization(problem, budget, **options):
 
 
 def diffusion(problem, budget, **options):
-    """falsify(..., exploit_generator="Diffusion")."""
+    """falsify(..., exploit_generator="Diffusion"). Alpha: the Diffusion
+    generator is a draft, so its results do not represent a finished algorithm."""
     _check_options("Diffusion", options, ())
     return {"exploit_generator": "Diffusion"}
 
@@ -218,6 +220,19 @@ ALGORITHMS = {
     "BO": bayesian_optimization,
     "Diffusion": diffusion,
 }
+
+
+# Algorithms that are drafts in stgem: they run, but their results do not
+# represent a finished algorithm.
+ALPHA = {"Diffusion", "Diffusion_TSG"}
+
+
+def alpha_warning(name: str, options: dict) -> str | None:
+    """A warning if the configuration uses alpha (draft) code, else None."""
+    if name in ALPHA or (name == "ExploreExploit" and options.get("generator") == "Diffusion"):
+        return (f"{name} {options or ''} uses the Diffusion generator, which is alpha code (a draft): "
+                "its results do not represent a finished algorithm.")
+    return None
 
 
 def get_factory(name: str):
