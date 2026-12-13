@@ -150,7 +150,7 @@ def test_factories_build(name, pid):
 @pytest.mark.parametrize("options", [
     {"generator": "WOGAN", "suite": "probabilistic", "exploration": 0.3},
     {"generator": "BO"},
-    {"generator": "Diffusion", "generator_parameters": {}},
+    {"generator": "WOGAN", "generator_parameters": {}},
     {"generator": "OGAN", "model_parameters": {"train_settings": {"discriminator_epochs": 5}}},
 ])
 def test_explore_exploit_options(options):
@@ -165,12 +165,10 @@ def test_explore_exploit_rejects_bad_options(options):
         algorithms.explore_exploit(PROBLEMS["tank_low"], 50, **options)
 
 
-def test_alpha_warning():
-    assert algorithms.alpha_warning("Diffusion", {})
-    assert algorithms.alpha_warning("Diffusion_TSG", {})
-    assert algorithms.alpha_warning("ExploreExploit", {"generator": "Diffusion"})
-    assert algorithms.alpha_warning("ExploreExploit", {"generator": "WOGAN"}) is None
+def test_alpha_warning(monkeypatch):
     assert algorithms.alpha_warning("OGAN", {}) is None
+    monkeypatch.setattr(algorithms, "ALPHA", {"OGAN"})
+    assert "alpha" in algorithms.alpha_warning("OGAN", {})
 
 
 def test_factory_source():

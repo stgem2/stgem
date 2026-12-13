@@ -15,8 +15,7 @@ the defaults, e.g. {"model_parameters": {"train_settings": {"discriminator_epoch
 Test generators and test suite generators do not combine freely in stgem: only
 ExploreExploitOneGoal and ProbabilisticExploreExploitOneGoal take any test
 generator. "ExploreExploit" builds those from options; the *_TSG presets run
-the suite generators that create their own generator (OGAN, WOGAN, Diffusion,
-CFOGAN).
+the suite generators that create their own generator (OGAN, WOGAN, CFOGAN).
 """
 
 import copy
@@ -87,7 +86,7 @@ def ogan_tsg(problem, budget, **options):
     return {"test_suite_generator": OGAN_TestSuiteGenerator(parameters=parameters)}
 
 
-GENERATORS = ("Random", "OGAN", "WOGAN", "Diffusion", "BO")
+GENERATORS = ("Random", "OGAN", "WOGAN", "BO")
 SUITES = ("explore_exploit", "probabilistic")
 
 
@@ -113,10 +112,6 @@ def make_generator(problem, name, generator_parameters=None, model_parameters=No
         from stgem.testsuitegenerator.wogan import WOGAN, WOGAN_Model, get_parameters
         parameters, generator_class, model_class = get_parameters("default", network_type=_network_type(problem)), \
             WOGAN, WOGAN_Model
-    elif name == "Diffusion":
-        from stgem.testsuitegenerator.diffusion import Diffusion, Diffusion_Model, get_parameters
-        # As in stgem.task.as_Generator, which does not pass the network type.
-        parameters, generator_class, model_class = get_parameters("default", 1500), Diffusion, Diffusion_Model
     else:
         raise ValueError(f"Unknown generator '{name}'. Known: {', '.join(GENERATORS)}.")
     return generator_class(parameters=deep_merge(parameters["generator_parameters"], generator_parameters),
@@ -126,9 +121,8 @@ def make_generator(problem, name, generator_parameters=None, model_parameters=No
 def explore_exploit(problem, budget, **options):
     """Any test generator inside an explore-exploit suite generator. Options:
 
-    generator: "Random", "OGAN" (default), "WOGAN", "Diffusion" (alpha, a
-        draft) or "BO", the exploit generator; exploration is always uniform
-        random search.
+    generator: "Random", "OGAN" (default), "WOGAN" or "BO", the exploit
+        generator; exploration is always uniform random search.
     generator_parameters, model_parameters: deep-merged into the generator's
         defaults (the ones falsify() uses).
     suite: "explore_exploit" (default; ExploreExploitOneGoal, what falsify()
@@ -165,15 +159,6 @@ def wogan_tsg(problem, budget, **options):
     return {"test_suite_generator": WOGAN_TestSuiteGenerator(parameters=parameters)}
 
 
-def diffusion_tsg(problem, budget, **options):
-    """Diffusion_TestSuiteGenerator with its "default" preset; options are
-    deep-merged into the preset. Alpha: the Diffusion generator is a draft."""
-    from stgem.testsuitegenerator.diffusion import Diffusion_TestSuiteGenerator, get_parameters  # pylint: disable=import-outside-toplevel
-
-    parameters = deep_merge(get_parameters("default", network_type=_network_type(problem)), options)
-    return {"test_suite_generator": Diffusion_TestSuiteGenerator(parameters=parameters)}
-
-
 def cfogan_tsg(problem, budget, **options):
     """ContinousFalsification_TestSuiteGenerator with the "cf" preset for the
     budget. Transfer learning is off: it would load and save weights on disk
@@ -201,36 +186,27 @@ def bayesian_optimization(problem, budget, **options):
     return {"exploit_generator": "BO"}
 
 
-def diffusion(problem, budget, **options):
-    """falsify(..., exploit_generator="Diffusion"). Alpha: the Diffusion
-    generator is a draft, so its results do not represent a finished algorithm."""
-    _check_options("Diffusion", options, ())
-    return {"exploit_generator": "Diffusion"}
-
-
 ALGORITHMS = {
     "Random": random_search,
     "OGAN": ogan,
     "OGAN_TSG": ogan_tsg,
     "ExploreExploit": explore_exploit,
     "WOGAN_TSG": wogan_tsg,
-    "Diffusion_TSG": diffusion_tsg,
     "CFOGAN_TSG": cfogan_tsg,
     "WOGAN": wogan,
     "BO": bayesian_optimization,
-    "Diffusion": diffusion,
 }
 
 
 # Algorithms that are drafts in stgem: they run, but their results do not
 # represent a finished algorithm.
-ALPHA = {"Diffusion", "Diffusion_TSG"}
+ALPHA: set[str] = set()
 
 
 def alpha_warning(name: str, options: dict) -> str | None:
     """A warning if the configuration uses alpha (draft) code, else None."""
-    if name in ALPHA or (name == "ExploreExploit" and options.get("generator") == "Diffusion"):
-        return (f"{name} {options or ''} uses the Diffusion generator, which is alpha code (a draft): "
+    if name in ALPHA:
+        return (f"{name} {options or ''} uses alpha code: "
                 "its results do not represent a finished algorithm.")
     return None
 

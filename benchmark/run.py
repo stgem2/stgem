@@ -12,8 +12,8 @@ usage:
         [--options '{"model_parameters": {"train_settings": {"discriminator_epochs": 150}}}']
         [--label my-experiment] [--history]
 
-Algorithms: see benchmark/algorithms.py (Random, OGAN, OGAN_TSG, WOGAN, BO,
-Diffusion) or give module:function. Summarize the results with
+Algorithms: see benchmark/algorithms.py (Random, OGAN, ExploreExploit, OGAN_TSG,
+WOGAN, WOGAN_TSG, CFOGAN_TSG, BO) or give module:function. Summarize the results with
 python -m benchmark.report.
 """
 

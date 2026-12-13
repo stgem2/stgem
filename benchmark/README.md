@@ -30,7 +30,8 @@ The problems vary in three ways:
 - **Difficulty**: [calibration.json](calibration.json) gives, for each problem, the fraction of uniformly random
   inputs that falsify it (estimated from 50 000 samples). It also gives the probability that random search succeeds
   within 300 and 1500 tests. The problems range from sanity checks that random search almost always solves to
-  problems it practically never solves. Those can only be solved by an algorithm that uses the robustness.
+  problems it practically never solves. Those can only be solved by an algorithm that uses some sort of adaptive
+  testing.
 
 | file | SUT | inputs |
 |---|---|---|
@@ -68,20 +69,17 @@ The algorithms are listed in [algorithms.py](algorithms.py). In stgem, a test su
 explore and when to exploit, and a test generator proposes the next test. They do not combine freely: only the two
 explore-exploit suite generators accept any test generator, while the others build their own.
 
-- `Random`, `OGAN`, `WOGAN`, `BO` and `Diffusion` are what `stgem.task.falsify` does with that `exploit_generator`.
+- `Random`, `OGAN`, `WOGAN` and `BO` are what `stgem.task.falsify` does with that `exploit_generator`.
   `OGAN` is falsify's default: 20 % random search, then OGAN.
-- Diffusion (`Diffusion`, `Diffusion_TSG`, and `ExploreExploit` with `"generator": "Diffusion"`) is **alpha**: a
-  draft in stgem. It runs, and the harness warns when it is used, but its results do not represent a finished
-  algorithm.
 - `ExploreExploit` puts any test generator inside an explore-exploit suite generator. Its options:
-  - `generator`: `Random`, `OGAN` (default), `WOGAN`, `Diffusion` or `BO`;
+  - `generator`: `Random`, `OGAN` (default), `WOGAN` or `BO`;
   - `generator_parameters` and `model_parameters`: deep-merged into the defaults that falsify uses;
   - `suite`: `explore_exploit` (default, `ExploreExploitOneGoal`) or `probabilistic`
     (`ProbabilisticExploreExploitOneGoal`, which explores with probability min robustness + 0.05);
   - `exploration` (default 0.2) and `training` (default 1.0): shares of the budget.
 
   With no options it is the same algorithm as `OGAN`.
-- `OGAN_TSG`, `WOGAN_TSG`, `Diffusion_TSG` and `CFOGAN_TSG` are the suite generators that build their own
+- `OGAN_TSG`, `WOGAN_TSG` and `CFOGAN_TSG` are the suite generators that build their own
   generator, with their "default" preset (CFOGAN: "cf"). Options are deep-merged into the preset. CFOGAN runs
   without transfer learning, so runs do not share weights through files.
 - A new algorithm needs no change to the benchmark: write a factory `factory(problem, budget, **options)` that
@@ -193,7 +191,7 @@ is significantly worse than random search (after Holm's correction); rosenbrock_
 marked worse without correction. Neither algorithm solved 5 problems in any run (sphere_d20, ellipsoid_d6,
 rastrigin_d6, spring_decay, car_rpm_speed); they leave room for better algorithms.
 
-39 of the 60 OGAN runs on pendulum_half and pendulum_swing_up end in an AssertionError, an stgem bug and not a
+28 of the 60 OGAN runs on pendulum_half and pendulum_swing_up end in an AssertionError, an stgem bug and not a
 benchmark problem: OGAN's float32 outputs of exactly -1 or 1 pack back to just outside [-1, 1] for some input ranges,
 and `SearchSpace.record` then fails (stgem issue #23, fixed by PR #24). The report ignores those runs, so the
 pendulum rates above count only the runs that finished, and they are probably too optimistic. Rerun the OGAN
