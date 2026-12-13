@@ -14,11 +14,24 @@ Comparison of a candidate against a baseline (e.g. a branch against main):
 
     python -m benchmark.report --compare baseline.jsonl candidate.jsonl [--alpha 0.05] [--fail-on-regression]
 
-For each problem, a one-sided Fisher exact test checks whether the candidate
+Overall, two one-sided stratified permutation tests check whether the
+candidate falsifies less often, and whether it needs more tests (as a fraction
+of the budget, a failed run counting as budget + 1), averaged over the problems
+that both files contain. Runs are permuted between baseline and candidate only
+within each problem, so problems of different difficulty are never mixed. These
+tests are the regression gate: per problem, 10 seeds only detect very large
+drops, while the overall test detects a drop of 0.05 in the mean falsification
+rate in about two thirds of comparisons with 10 seeds and almost always with 30.
+
+Per problem, a one-sided Fisher exact test checks whether the candidate
 falsifies less often than the baseline, and a Mann-Whitney U test whether it
-needs more tests (failed runs count as budget + 1). Problems with p < alpha are
-flagged. With --fail-on-regression the exit code is 1 if any problem regressed,
-so the comparison can gate a pull request.
+needs more tests. A problem with p < alpha is marked "worse"; it is marked
+"WORSE" only if it stays significant after Holm's correction over all the
+per-problem tests (2 per problem), since about 2 * problems * alpha problems
+are marked "worse" by chance alone.
+
+With --fail-on-regression the exit code is 1 if an overall test has
+p < alpha or a problem is "WORSE", so the comparison can gate a pull request.
 """
 
 import argparse
@@ -139,8 +152,55 @@ def _print_table(header, rows, footer, markdown):
         print(fmt(row))
 
 
+PERMUTATIONS = 10000
+
+
+def permutation_test(base, cand, permutations=PERMUTATIONS, seed=0):
+    """One-sided stratified permutation test that the candidate's values are
+    lower than the baseline's.
+
+    base and cand are lists with one entry per problem (stratum), each an array
+    of per-run values. The statistic is the mean over problems of
+    mean(base) - mean(cand). Under the null hypothesis, baseline and candidate
+    runs of a problem are exchangeable, so labels are permuted within each
+    problem. Returns (statistic, p-value); the p-value counts the observed
+    labelling as one of the permutations, so it is never 0."""
+    rng = np.random.default_rng(seed)
+    observed = 0.0
+    null = np.zeros(permutations)
+    for b, c in zip(base, cand):
+        b, c = np.asarray(b, dtype=float), np.asarray(c, dtype=float)
+        observed += b.mean() - c.mean()
+        pooled = np.tile(np.concatenate([b, c]), (permutations, 1))
+        pooled = rng.permuted(pooled, axis=1)
+        null += pooled[:, :len(b)].mean(axis=1) - pooled[:, len(b):].mean(axis=1)
+    n = len(base)
+    observed, null = observed / n, null / n
+    p = (1 + np.sum(null >= observed - 1e-12)) / (permutations + 1)
+    return observed, float(p)
+
+
+def format_p(p):
+    return "<0.001" if p < 0.001 else f"{p:.3f}"
+
+
+def holm(p_values):
+    """Holm-adjusted p-values (family-wise error rate), in the input order."""
+    p = np.asarray(p_values, dtype=float)
+    order = np.argsort(p)
+    adjusted = np.empty_like(p)
+    running = 0.0
+    for rank, i in enumerate(order):
+        running = max(running, min(1.0, (len(p) - rank) * p[i]))
+        adjusted[i] = running
+    return adjusted
+
+
 def compare(base_records, cand_records, alpha=0.05, markdown=False):
-    """Per-problem comparison; returns the ids of problems where the candidate is worse."""
+    """Compares a candidate with a baseline. Returns a dict with the ids of the
+    problems marked "worse" (uncorrected) and "WORSE" (after Holm), the overall
+    p-values, and whether the candidate regressed (an overall test or a
+    problem significant after correction)."""
     from scipy.stats import fisher_exact, mannwhitneyu  # pylint: disable=import-outside-toplevel
 
     base, cand = group(base_records), group(cand_records)
@@ -150,45 +210,83 @@ def compare(base_records, cand_records, alpha=0.05, markdown=False):
     (cand_name, cand_runs), = cand.items()
     problems = problem_order()
     common = [p for p in problems if p in base_runs and p in cand_runs]
+    if not common:
+        sys.exit("The two files have no problem in common.")
 
-    header = ["problem", "landscape", "base", "cand", "p(rate)", "base tests", "cand tests", "p(tests)", ""]
-    rows, worse, better = [], [], []
+    stats = []
     for pid in common:
         b, c = base_runs[pid], cand_runs[pid]
         kb, kc = sum(r["falsified"] for r in b), sum(r["falsified"] for r in c)
-        # One-sided: is the candidate's falsification rate lower?
-        p_rate = fisher_exact([[kb, len(b) - kb], [kc, len(c) - kc]], alternative="greater")[1]
-        p_rate_better = fisher_exact([[kb, len(b) - kb], [kc, len(c) - kc]], alternative="less")[1]
+        table = [[kb, len(b) - kb], [kc, len(c) - kc]]
+        # One-sided: is the candidate's falsification rate lower (or higher)?
+        p_rate = fisher_exact(table, alternative="greater")[1]
+        p_rate_better = fisher_exact(table, alternative="less")[1]
         cb, cc = [cost(r) for r in b], [cost(r) for r in c]
         if len(set(cb + cc)) > 1:
             p_tests = mannwhitneyu(cc, cb, alternative="greater").pvalue
             p_tests_better = mannwhitneyu(cc, cb, alternative="less").pvalue
         else:
             p_tests = p_tests_better = 1.0
+        stats.append((pid, kb, len(b), kc, len(c), p_rate, p_rate_better, cb, cc, p_tests, p_tests_better))
+
+    adjusted = holm([s[5] for s in stats] + [s[9] for s in stats])
+    adj_rate, adj_tests = adjusted[:len(stats)], adjusted[len(stats):]
+
+    header = ["problem", "landscape", "base", "cand", "p(rate)", "base tests", "cand tests", "p(tests)", ""]
+    rows, worse, worse_corrected, better = [], [], [], []
+    for i, (pid, kb, nb, kc, nc, p_rate, p_rate_better, cb, cc, p_tests, p_tests_better) in enumerate(stats):
         flag = ""
-        if p_rate < alpha or p_tests < alpha:
+        if min(adj_rate[i], adj_tests[i]) < alpha:
             flag = "WORSE"
+            worse_corrected.append(pid)
+            worse.append(pid)
+        elif p_rate < alpha or p_tests < alpha:
+            flag = "worse"
             worse.append(pid)
         elif p_rate_better < alpha or p_tests_better < alpha:
             flag = "better"
             better.append(pid)
-        rows.append([pid, problems[pid].landscape, f"{kb}/{len(b)}", f"{kc}/{len(c)}", f"{p_rate:.3f}",
-                     f"{np.median(cb):.0f}", f"{np.median(cc):.0f}", f"{p_tests:.3f}", flag])
+        rows.append([pid, problems[pid].landscape, f"{kb}/{nb}", f"{kc}/{nc}", format_p(p_rate),
+                     f"{np.median(cb):.0f}", f"{np.median(cc):.0f}", format_p(p_tests), flag])
+
+    # Overall tests over the common problems, each problem weighing the same.
+    falsified_b = [[r["falsified"] for r in base_runs[p]] for p in common]
+    falsified_c = [[r["falsified"] for r in cand_runs[p]] for p in common]
+    rate_diff, p_rate_overall = permutation_test(falsified_b, falsified_c)
+    # Tests as a fraction of the budget; negated so that "lower" means worse.
+    cost_b = [[-cost(r) / r["budget"] for r in base_runs[p]] for p in common]
+    cost_c = [[-cost(r) / r["budget"] for r in cand_runs[p]] for p in common]
+    cost_diff, p_cost_overall = permutation_test(cost_b, cost_c)
 
     def overall(runs):
         return np.mean([np.mean([r["falsified"] for r in runs[p]]) for p in common])
 
+    def mean_cost(runs):
+        return np.mean([np.mean([cost(r) for r in runs[p]]) for p in common])
+
     footer = [["falsification rate", "all", f"{overall(base_runs):.3f}", f"{overall(cand_runs):.3f}",
-               "", "", "", "", ""]]
+               format_p(p_rate_overall), f"{mean_cost(base_runs):.1f}", f"{mean_cost(cand_runs):.1f}",
+               format_p(p_cost_overall), ""]]
     print(f"base: {base_name}\ncand: {cand_name}\n"
-          f"tests = median tests to the first falsifying test, a failed run counting as budget + 1\n")
+          f"tests = median tests to the first falsifying test, a failed run counting as budget + 1; "
+          f"in the last row, mean tests per run\n")
     _print_table(header, rows, footer, markdown)
-    print(f"\n{len(worse)} problems worse (p < {alpha}): {', '.join(worse) or '-'}")
-    print(f"{len(better)} problems better (p < {alpha}): {', '.join(better) or '-'}")
-    if common:
-        print(f"With {len(common)} problems and two tests each, about {2 * len(common) * alpha:.1f} "
-              f"problems are flagged by chance alone at alpha = {alpha}: confirm a flag with more seeds.")
-    return worse
+
+    overall_worse = p_rate_overall < alpha or p_cost_overall < alpha
+    print(f"\nOverall ({len(common)} problems, stratified permutation tests, one-sided):")
+    print(f"  falsification rate {overall(base_runs):.3f} -> {overall(cand_runs):.3f} "
+          f"(change {-rate_diff:+.3f}), p = {format_p(p_rate_overall)}")
+    print(f"  mean tests per run {mean_cost(base_runs):.1f} -> {mean_cost(cand_runs):.1f}, "
+          f"p = {format_p(p_cost_overall)}")
+    print(f"  {'WORSE' if overall_worse else 'no significant regression'} at alpha = {alpha}")
+    print(f"\n{len(worse_corrected)} problem(s) WORSE after Holm correction: {', '.join(worse_corrected) or '-'}")
+    print(f"{len(worse)} problem(s) worse (p < {alpha}, uncorrected): {', '.join(worse) or '-'}")
+    print(f"{len(better)} problem(s) better (p < {alpha}, uncorrected): {', '.join(better) or '-'}")
+    print(f"About {2 * len(common) * alpha:.1f} problems are marked worse by chance alone at alpha = {alpha}: "
+          f"confirm an uncorrected mark with more seeds.")
+    return {"worse": worse, "worse_corrected": worse_corrected, "better": better,
+            "p_rate": p_rate_overall, "p_tests": p_cost_overall,
+            "regressed": overall_worse or bool(worse_corrected)}
 
 
 def main(argv=None):
@@ -201,8 +299,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     if args.compare:
-        worse = compare(load_records(args.compare[0]), load_records(args.compare[1]), args.alpha, args.markdown)
-        if worse and args.fail_on_regression:
+        result = compare(load_records(args.compare[0]), load_records(args.compare[1]), args.alpha, args.markdown)
+        if result["regressed"] and args.fail_on_regression:
             sys.exit(1)
         return
     if not args.files:

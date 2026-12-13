@@ -84,7 +84,45 @@ def test_harness_and_report(tmp_path, capsys, monkeypatch):
     report.main([str(out)])
     assert "falsification rate" in capsys.readouterr().out
     report.main(["--compare", str(out), str(out)])
-    assert "0 problems worse" in capsys.readouterr().out
+    assert "0 problem(s) worse" in capsys.readouterr().out
+    # Identical results are no regression, so the gate passes.
+    report.main(["--compare", str(out), str(out), "--fail-on-regression"])
+
+
+def _records(problem, falsified, budget=100):
+    """Synthetic result records: one per entry of falsified (True/False)."""
+    return [{"problem": problem, "algorithm": "X", "options": {}, "budget": budget, "label": None,
+             "seed": i, "falsified": f, "tests_to_falsify": 10 if f else None, "error": None}
+            for i, f in enumerate(falsified)]
+
+
+def test_permutation_test():
+    # Identical samples: statistic 0 and no evidence of a drop.
+    same = [[1, 0, 1, 0]] * 5
+    stat, p = report.permutation_test(same, same, permutations=2000)
+    assert stat == 0 and p > 0.5
+    # A drop on every problem is detected; a rise is not.
+    base, cand = [[1] * 10] * 5, [[0] * 10] * 5
+    assert report.permutation_test(base, cand, permutations=2000)[1] < 0.001
+    assert report.permutation_test(cand, base, permutations=2000)[1] == 1.0
+
+
+def test_holm():
+    assert np.allclose(report.holm([0.01, 0.04, 0.03]), [0.03, 0.06, 0.06])
+
+
+def test_compare_gate(capsys):
+    pids = ["sphere_d2", "sphere_d5", "tank_low", "car_speed", "bucket"]
+    base = [r for pid in pids for r in _records(pid, [True] * 8 + [False] * 2)]
+    # A drop from 0.8 to 0.5 on every problem: too small to be significant on
+    # any single problem with 10 runs after correction, but the overall
+    # test catches it.
+    cand = [r for pid in pids for r in _records(pid, [True] * 5 + [False] * 5)]
+    result = report.compare(base, cand)
+    assert result["regressed"] and result["p_rate"] < 0.05 and not result["worse_corrected"]
+    # The same results are not a regression.
+    assert not report.compare(base, base)["regressed"]
+    capsys.readouterr()
 
 
 def test_ogan_options_match_default():

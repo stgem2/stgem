@@ -94,17 +94,40 @@ numerics), so compare runs made on the same machine.
 # and the falsification rate over all problems and per landscape.
 python -m benchmark.report results/ogan.jsonl results/random.jsonl [--markdown]
 
-# Regression check: is the candidate worse than the baseline on some problem?
+# Regression check: is the candidate worse than the baseline?
 python -m benchmark.report --compare results/main-ogan.jsonl results/branch-ogan.jsonl --fail-on-regression
 ```
 
-The comparison uses two one-sided tests per problem. A Fisher exact test asks whether the candidate falsifies less
-often. A Mann-Whitney U test asks whether it needs more tests, counting a failed run as budget + 1. With 50 problems,
-a few flags are expected by chance at alpha = 0.05: rerun a flagged problem with more seeds before believing it.
+The comparison has two levels:
+
+- **Overall**, the regression gate. Two one-sided stratified permutation tests, over the problems that both files
+  contain, ask whether the candidate's mean falsification rate is lower and whether it needs more tests (a failed
+  run counting as budget + 1). Runs are shuffled between baseline and candidate only within a problem, so easy and
+  hard problems are never mixed.
+- **Per problem**. A Fisher exact test asks whether the candidate falsifies less often, and a Mann-Whitney U test
+  whether it needs more tests. A problem with p < alpha is marked `worse`; with 50 problems and two tests each,
+  about 5 problems get this mark by chance alone, so treat it as a hint. A problem is marked `WORSE` only if it stays
+  significant after Holm's correction over all per-problem tests.
+
+`--fail-on-regression` exits with 1 if an overall test is significant or a problem is `WORSE`.
+
+How many seeds? Simulated with the overall rate test from the per-problem rates of the OGAN baseline (alpha = 0.05,
+400 simulated comparisons per cell, so each value is within a few percentage points; a drop means the same drop in
+falsification rate on every problem):
+
+| seeds | false alarm (no change) | detects a drop of 0.03 | 0.05 | 0.10 |
+|---|---|---|---|---|
+| 10 | 3 % | 26 % | 63 % | 99 % |
+| 20 | 6 % | 54 % | 88 % | 100 % |
+| 30 | 3 % | 69 % | 98 % | 100 % |
+
+Per problem, 10 seeds only detect large drops (a problem at 8/10 must fall to 3/10 to be marked; with 30 seeds,
+24/30 to 17/30). Use 30 seeds for a regression check, and 10 seeds to screen many configurations while tuning, then
+rerun the best ones with 30. `--seeds 30` on an existing file only runs the missing seeds.
 
 To check a change to stgem: run the same algorithm, budget and seeds on main and on the branch, on the same machine,
-then compare. 10 seeds detect large regressions; 30 seeds detect smaller ones. With OGAN at a budget of 300, one run
-takes 10-60 s, so 50 problems x 10 seeds take about 20-30 minutes on 14 cores.
+then compare. With OGAN at a budget of 300, one run takes 10-60 s, so 50 problems x 30 seeds take about 70 minutes on
+14 cores.
 
 ## Calibration
 
