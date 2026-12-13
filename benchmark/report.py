@@ -65,6 +65,11 @@ def group(records):
         groups[config_name(r)][r["problem"]].append(r)
     if errors:
         print(f"Note: {errors} runs ended with an error and are ignored.", file=sys.stderr)
+    for name, runs in groups.items():
+        hashes = {r.get("factory_sha256") for p in runs.values() for r in p} - {None}
+        if len(hashes) > 1:
+            print(f"Warning: the runs of {name} come from {len(hashes)} versions of the algorithm's source file "
+                  f"(factory_sha256 {', '.join(sorted(hashes))}).", file=sys.stderr)
     return groups
 
 

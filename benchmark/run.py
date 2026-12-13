@@ -162,8 +162,10 @@ def main(argv=None):
         return
 
     from importlib.metadata import version  # pylint: disable=import-outside-toplevel
+    from benchmark.algorithms import factory_source  # pylint: disable=import-outside-toplevel
     context = {
         "label": args.label,
+        **factory_source(args.algorithm),
         "stgem_version": version("stgem"),
         "stgem_commit": git_commit(),
         "host": socket.gethostname(),

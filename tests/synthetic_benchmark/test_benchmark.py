@@ -8,7 +8,7 @@ import pytest
 
 from benchmark.problem import LANDSCAPES
 from benchmark.problems import PROBLEMS, select
-from benchmark import report, run
+from benchmark import algorithms, report, run
 from stgem.monitor.stl import as_robustness_monitor
 from stgem.sut import as_SystemUnderTest
 
@@ -66,6 +66,7 @@ def test_harness_and_report(tmp_path, capsys, monkeypatch):
     assert len(records) == 4
     for r in records:
         assert r["error"] is None
+        assert r["factory"] == "benchmark.algorithms:random_search" and r["factory_sha256"]
         assert r["executed_tests"] <= 20
         assert r["falsified"] == (r["min_robustness"] <= 0)
         if r["falsified"]:
@@ -131,5 +132,40 @@ def test_ogan_options_match_default():
     # the options change.
     default = run.run_one("sines_d3", "OGAN", {}, 40, 3)
     rebuilt = run.run_one("sines_d3", "OGAN", {"model_parameters": {}}, 40, 3)
-    assert default["error"] is None and rebuilt["error"] is None
+    generic = run.run_one("sines_d3", "ExploreExploit", {}, 40, 3)
+    assert default["error"] is None and rebuilt["error"] is None and generic["error"] is None
     assert json.dumps(default["min_robustness"]) == json.dumps(rebuilt["min_robustness"])
+    assert json.dumps(default["min_robustness"]) == json.dumps(generic["min_robustness"])
+
+
+@pytest.mark.parametrize("name", sorted(algorithms.ALGORITHMS))
+@pytest.mark.parametrize("pid", ["sines_d3", "tank_low"])
+def test_factories_build(name, pid):
+    # Every preset builds its generator or suite generator, for a static and a
+    # signal problem (dense and convolutional networks).
+    kwargs = algorithms.get_factory(name)(PROBLEMS[pid], 50)
+    assert set(kwargs) in ({"exploit_generator"}, {"test_suite_generator"})
+
+
+@pytest.mark.parametrize("options", [
+    {"generator": "WOGAN", "suite": "probabilistic", "exploration": 0.3},
+    {"generator": "BO"},
+    {"generator": "Diffusion", "generator_parameters": {}},
+    {"generator": "OGAN", "model_parameters": {"train_settings": {"discriminator_epochs": 5}}},
+])
+def test_explore_exploit_options(options):
+    kwargs = algorithms.explore_exploit(PROBLEMS["tank_low"], 50, **options)
+    assert set(kwargs) == {"test_suite_generator"}
+
+
+@pytest.mark.parametrize("options", [{"generator": "GAN"}, {"suite": "other"}, {"unknown": 1},
+                                     {"generator": "Random", "generator_parameters": {"x": 1}}])
+def test_explore_exploit_rejects_bad_options(options):
+    with pytest.raises(ValueError):
+        algorithms.explore_exploit(PROBLEMS["tank_low"], 50, **options)
+
+
+def test_factory_source():
+    source = algorithms.factory_source("OGAN")
+    assert source["factory"] == "benchmark.algorithms:ogan" and len(source["factory_sha256"]) == 12
+    assert algorithms.factory_source("benchmark.algorithms:ogan") == source

@@ -64,14 +64,32 @@ python -m benchmark.run --algorithm OGAN --label ogan-de150 \
     --options '{"model_parameters": {"train_settings": {"discriminator_epochs": 150}}}' --out results/de150.jsonl
 ```
 
-The algorithms are listed in [algorithms.py](algorithms.py):
+The algorithms are listed in [algorithms.py](algorithms.py). In stgem, a test suite generator decides when to
+explore and when to exploit, and a test generator proposes the next test. They do not combine freely: only the two
+explore-exploit suite generators accept any test generator, while the others build their own.
 
 - `Random`, `OGAN`, `WOGAN`, `BO` and `Diffusion` are what `stgem.task.falsify` does with that `exploit_generator`.
   `OGAN` is falsify's default: 20 % random search, then OGAN.
-- `OGAN_TSG` is `OGAN_TestSuiteGenerator` with the "default" preset for the given budget.
+- `ExploreExploit` puts any test generator inside an explore-exploit suite generator. Its options:
+  - `generator`: `Random`, `OGAN` (default), `WOGAN`, `Diffusion` or `BO`;
+  - `generator_parameters` and `model_parameters`: deep-merged into the defaults that falsify uses;
+  - `suite`: `explore_exploit` (default, `ExploreExploitOneGoal`) or `probabilistic`
+    (`ProbabilisticExploreExploitOneGoal`, which explores with probability min robustness + 0.05);
+  - `exploration` (default 0.2) and `training` (default 1.0): shares of the budget.
+
+  With no options it is the same algorithm as `OGAN`.
+- `OGAN_TSG`, `WOGAN_TSG`, `Diffusion_TSG` and `CFOGAN_TSG` are the suite generators that build their own
+  generator, with their "default" preset (CFOGAN: "cf"). Options are deep-merged into the preset. CFOGAN runs
+  without transfer learning, so runs do not share weights through files.
 - A new algorithm needs no change to the benchmark: write a factory `factory(problem, budget, **options)` that
   returns the keyword arguments for `falsify` (`{"exploit_generator": ...}` or `{"test_suite_generator": ...}`) and
   pass `--algorithm mymodule:factory`.
+
+```shell
+# WOGAN inside the probabilistic explore-exploit suite generator.
+python -m benchmark.run --algorithm ExploreExploit --label wogan-prob \
+    --options '{"generator": "WOGAN", "suite": "probabilistic"}' --out results/wogan-prob.jsonl
+```
 
 A run stops at the first falsifying test (robustness <= 0, stgem's convention) or when the budget is used. Runs
 execute in parallel processes, with one torch thread each. A run is identified by its problem, algorithm, options,
@@ -82,7 +100,9 @@ when the `CICD` environment variable is set, because stgem then uses faster, dif
 Each line of the output file is one run: `problem`, `landscape`, `input_dimension`, `algorithm`, `options`,
 `budget`, `seed`, `falsified`, `tests_to_falsify` (1-based index of the first falsifying test), `executed_tests`,
 `min_robustness` (scaled, as the algorithm sees it), `wall_time_s`, `error`, the stgem version and commit, the host
-and the time.
+and the time. `factory` and `factory_sha256` name the factory and hash the file that defines it: the stgem commit
+does not cover a factory outside this repository, so the report warns when the runs of one configuration come from
+different versions of that file.
 
 Same seed, same machine, same result: the runs are deterministic. Results differ slightly between machines (torch
 numerics), so compare runs made on the same machine.
