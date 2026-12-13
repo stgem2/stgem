@@ -100,8 +100,10 @@ when the `CICD` environment variable is set, because stgem then uses faster, dif
 
 Each line of the output file is one run: `problem`, `landscape`, `input_dimension`, `algorithm`, `options`,
 `budget`, `seed`, `falsified`, `tests_to_falsify` (1-based index of the first falsifying test), `executed_tests`,
-`min_robustness` (scaled, as the algorithm sees it), `wall_time_s`, `error`, the stgem version and commit, the host
-and the time. `factory` and `factory_sha256` name the factory and hash the file that defines it: the stgem commit
+`min_robustness` (scaled, as the algorithm sees it), `wall_time_s`, `error`, the stgem version and commit, the
+Python version and the time. The machine is described by `os`, `arch`, `cpu` and `cpu_count`, plus an optional
+`--machine` name. The harness records no host name, and it removes local paths from error messages and tracebacks,
+so that result files can be published. `factory` and `factory_sha256` name the factory and hash the file that defines it: the stgem commit
 does not cover a factory outside this repository, so the report warns when the runs of one configuration come from
 different versions of that file.
 
@@ -174,7 +176,7 @@ values over the samples.
 
 ## Baseline results
 
-[results/](results) holds the baselines, made on a MacBook (14 workers) at benchmark commit 977b7c8, on top of main
+[results/](results) holds the baselines, made on a MacBook with an Apple M5 Pro (15 cores, 14 workers) at benchmark commit 977b7c8, on top of main
 d7d7d6d (stgem 2.1.4 with the float32 fix of PR #24 and the changes of PRs #21 and #22), 30 seeds, budget 300:
 
 | configuration | falsification rate | mean tests per run | wall time per run |

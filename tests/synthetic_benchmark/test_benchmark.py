@@ -66,6 +66,8 @@ def test_harness_and_report(tmp_path, capsys, monkeypatch):
     assert len(records) == 4
     for r in records:
         assert r["error"] is None
+        # Result files are published: no host name, only a machine description.
+        assert "host" not in r and r["cpu_count"] and r["os"]
         assert r["factory"] == "benchmark.algorithms:random_search" and r["factory_sha256"]
         assert r["executed_tests"] <= 20
         assert r["falsified"] == (r["min_robustness"] <= 0)
@@ -88,6 +90,18 @@ def test_harness_and_report(tmp_path, capsys, monkeypatch):
     assert "0 problem(s) worse" in capsys.readouterr().out
     # Identical results are no regression, so the gate passes.
     report.main(["--compare", str(out), str(out), "--fail-on-regression"])
+
+
+def test_strip_paths():
+    import os
+    import sys
+    from pathlib import Path
+    text = (f'File "{run.REPO / "stgem" / "task.py"}"\n'
+            f'File "{Path(sys.prefix) / "lib" / "x.py"}"\n'
+            f'{Path.home() / "data" / "y"}')
+    stripped = run.strip_paths(text)
+    assert str(run.REPO) not in stripped and str(Path.home()) + os.sep not in stripped
+    assert f'"{os.path.join("stgem", "task.py")}"' in stripped
 
 
 def _records(problem, falsified, budget=100):
