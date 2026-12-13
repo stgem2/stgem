@@ -40,16 +40,16 @@ def tank(u: U, v: V) -> FeatureVector(features=[Signal("h", min_value=0, max_val
 
 PROBLEMS = [
     Problem("tank_overflow", tank, "always[0,30] h < 22",
-            witness={"u": [1.5] * 6, "v": [0.1] * 6}, landscape="smooth",
+            counterexample={"u": [1.5] * 6, "v": [0.1] * 6}, landscape="smooth",
             description="Fill the tank: needs high inflow and a closed valve most of the time."),
     Problem("tank_low", tank, "eventually[0,30] h > 2",
-            witness={"u": [0.2] * 6, "v": [1.0] * 6}, landscape="smooth",
+            counterexample={"u": [0.2] * 6, "v": [1.0] * 6}, landscape="smooth",
             description="A liveness requirement: keep the level below 2 for the whole 30 s."),
     Problem("tank_recover", tank, "always[0,25] (h > 19 -> eventually[0,5] h < 18)",
-            witness={"u": [1.5] * 6, "v": [0.1] * 6}, landscape="smooth",
+            counterexample={"u": [1.5] * 6, "v": [0.1] * 6}, landscape="smooth",
             description="Raise the level above 19 and keep it above 18 for 5 s."),
     Problem("tank_band", tank, "always[10,22] eventually[0,8] (h < 3.3 or h > 3.7)",
-            witness={"u": [1.2, 0.935, 0.935, 0.935, 0.935, 0.935], "v": [1.0] * 6},
+            counterexample={"u": [1.2, 0.935, 0.935, 0.935, 0.935, 0.935], "v": [1.0] * 6},
             landscape="smooth",
             description="Hold the level between 3.3 and 3.7 for 8 s after t = 10 s: needs a balance "
                         "of inflow and valve opening."),

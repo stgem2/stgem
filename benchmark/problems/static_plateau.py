@@ -62,18 +62,18 @@ def gated_d5(x: RealVector(5, min_value=0, max_value=1)) -> Real("y", min_value=
 
 PROBLEMS = [
     Problem("needle_d4", needle_d4, "y > 0.5",
-            witness={"x": T4.tolist()}, landscape="plateau",
+            counterexample={"x": T4.tolist()}, landscape="plateau",
             description="Narrow bump in 4-D."),
     Problem("hole_d3", hole_d3, "y > 0",
-            witness={"x1": 0.66, "x2": 0.29, "x3": 0.47}, landscape="plateau",
+            counterexample={"x1": 0.66, "x2": 0.29, "x3": 0.47}, landscape="plateau",
             description="No information at all: the robustness is constant outside the falsifying cube."),
     Problem("staircase_d3", staircase_d3, "level > 1.5",
-            witness={"x1": 0.4, "x2": -0.3, "x3": 0.1}, landscape="staircase",
+            counterexample={"x1": 0.4, "x2": -0.3, "x3": 0.1}, landscape="staircase",
             description="Distance to a target in steps of 0.1."),
     Problem("lock_d6", lock_d6, "wrong > 0.5",
-            witness={"x": LOCK.tolist()}, landscape="staircase",
+            counterexample={"x": LOCK.tolist()}, landscape="staircase",
             description="Combination lock: 6 windows of width 0.3, robustness counts the wrong ones."),
     Problem("gated_d5", gated_d5, "y > 0.1",
-            witness={"x": [0.3, 0.7, 0.8, 0.8, 0.8]}, landscape="plateau",
+            counterexample={"x": [0.3, 0.7, 0.8, 0.8, 0.8]}, landscape="plateau",
             description="Smooth in 2 inputs, but only inside a gate on the other 3 inputs that has no gradient."),
 ]

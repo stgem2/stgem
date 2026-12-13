@@ -77,20 +77,20 @@ PUMP = [-0.4, -0.4, 0.4, 0.4, 0.4, -0.4, -0.4, -0.4, -0.4, 0.4, 0.4, 0.4, 0.4, 0
 
 PROBLEMS = [
     Problem("spring_amplitude", spring, "always[0,20] |x| < 2.2",
-            witness={"f": RESONANT}, landscape="smooth",
+            counterexample={"f": RESONANT}, landscape="smooth",
             description="Resonance: the force must alternate every 2 s to build up the amplitude."),
     Problem("spring_energy_late", spring, "always[15,20] E < 6",
-            witness={"f": RESONANT}, landscape="smooth",
+            counterexample={"f": RESONANT}, landscape="smooth",
             description="Build up energy and still have it at the end."),
     Problem("spring_decay", spring, "always[0,14] ((always[0,6] |f| < 0.1) -> eventually[0,6] E < 2)",
-            witness={"f": RESONANT[:12] + [0] * 8}, landscape="smooth",
+            counterexample={"f": RESONANT[:12] + [0] * 8}, landscape="smooth",
             description="After 6 s without force the energy must have decayed. Falsifying needs both a "
                         "large energy and a force near 0 for 6 pieces in a row, which random search never "
                         "produces."),
     Problem("pendulum_half", pendulum, "always[0,20] height < 0.5",
-            witness={"tau": PUMP}, landscape="multimodal",
+            counterexample={"tau": PUMP}, landscape="multimodal",
             description="Swing the pendulum above 60 degrees from the bottom."),
     Problem("pendulum_swing_up", pendulum, "always[0,20] height < 0.95",
-            witness={"tau": PUMP}, landscape="multimodal",
+            counterexample={"tau": PUMP}, landscape="multimodal",
             description="Swing the pendulum up to (almost) upright by pumping energy in step with the swing."),
 ]

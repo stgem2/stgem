@@ -5,10 +5,11 @@ STL requirement on its inputs and outputs. The SUT is an ordinary stgem Python
 function SUT: its inputs and outputs are declared with stgem features in the
 annotations (see stgem.sut.PythonFunctionSystemUnderTest).
 
-Every problem also carries a witness: an input for which the requirement is
-violated (STL robustness < 0). The witness proves that the problem can be
-falsified. The tests in tests/benchmark check every witness. The harness never
-gives the witness to the algorithm under test.
+Every problem also carries a counterexample: an input for which the
+requirement is violated (STL robustness < 0). The counterexample proves that
+the problem can be falsified. The tests in tests/synthetic_benchmark check
+every counterexample. The harness never gives the counterexample to the
+algorithm under test.
 """
 
 import copy
@@ -40,7 +41,7 @@ class Problem:
         id: Unique name of the problem, e.g. "sphere_d2".
         sut: A Python function with stgem feature annotations.
         requirement: The STL requirement that the algorithm tries to falsify.
-        witness: Input values (by input name) that falsify the requirement.
+        counterexample: Input values (by input name) that falsify the requirement.
             A Real input takes a number; a signal or vector input takes its
             list of control points.
         landscape: One of LANDSCAPES.
@@ -50,7 +51,7 @@ class Problem:
     id: str
     sut: types.FunctionType
     requirement: str
-    witness: dict
+    counterexample: dict
     landscape: str
     description: str = ""
     tags: tuple = field(default=())

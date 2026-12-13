@@ -21,12 +21,12 @@ def test_fifty_problems():
 
 
 @pytest.mark.parametrize("pid", IDS)
-def test_witness_falsifies(pid):
-    # The witness proves that the problem is falsifiable: its robustness is
-    # strictly negative, so it is a counterexample whatever the threshold
+def test_counterexample_falsifies(pid):
+    # The counterexample proves that the problem is falsifiable. Its robustness
+    # must be strictly negative, so it falsifies the requirement whatever the
     # convention for robustness exactly 0.
     problem = PROBLEMS[pid]
-    assert problem.robustness(problem.witness) < 0
+    assert problem.robustness(problem.counterexample) < 0
 
 
 @pytest.mark.parametrize("pid", IDS)

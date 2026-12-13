@@ -69,18 +69,18 @@ def three_needles_d4(x: RealVector(4, min_value=0, max_value=1)) \
 
 PROBLEMS = [
     Problem("trap_d2", trap_d2, "y > 0",
-            witness={"x1": 0.9, "x2": 0.12}, landscape="deceptive",
+            counterexample={"x1": 0.9, "x2": 0.12}, landscape="deceptive",
             description="The wide bowl attracts the search; the falsifying pit is small and elsewhere."),
     Problem("trap_d5", trap_d5, "y > 0",
-            witness={"x": B5.tolist()}, landscape="deceptive",
+            counterexample={"x": B5.tolist()}, landscape="deceptive",
             description="5-D version of trap_d2."),
     Problem("slope_d4", slope_d4, "y > 0",
-            witness={"x": [0.0, 0.0, 0.0, 0.0]}, landscape="deceptive",
+            counterexample={"x": [0.0, 0.0, 0.0, 0.0]}, landscape="deceptive",
             description="The slope leads to the wrong corner, which almost falsifies (y = 0.05)."),
     Problem("two_balls_d3", two_balls_d3, "a > 0.35 or b > 0.35",
-            witness={"x1": 0.1, "x2": 0.1, "x3": 0.3}, landscape="smooth",
+            counterexample={"x1": 0.1, "x2": 0.1, "x3": 0.3}, landscape="smooth",
             description="Both outputs must be low at once: only the lens where two balls overlap falsifies."),
     Problem("three_needles_d4", three_needles_d4, "a > 0.5 and b > 0.5 and c > 0.5",
-            witness={"x": [0.7, 0.3, 0.9, 0.2]}, landscape="plateau",
+            counterexample={"x": [0.7, 0.3, 0.9, 0.2]}, landscape="plateau",
             description="Any of three narrow bumps falsifies; the robustness is the minimum over the outputs."),
 ]

@@ -10,9 +10,9 @@ A problem is a Python function, the system under test (SUT), and an STL requirem
 problem files in [problems/](problems) contain only the SUTs and the requirements: nothing in them runs a
 falsification. Several problems share the same SUT with different requirements.
 
-Each problem also has a **witness**, an input that violates the requirement with a strictly negative robustness. It
-proves that the problem is falsifiable. `tests/synthetic_benchmark` checks every witness. The harness never shows
-the witness to the algorithm.
+Each problem also has a **counterexample**, an input that violates the requirement with a strictly negative
+robustness. It proves that the problem is falsifiable. `tests/synthetic_benchmark` checks every counterexample. The
+harness never shows the counterexample to the algorithm.
 
 The problems vary in three ways:
 
@@ -122,9 +122,9 @@ values over the samples.
    one (add new files to `MODULES` in `problems/__init__.py`). A signal input arrives as its control points: call
    `benchmark.problem.signal(feature, control_points)` to get the sampled signal. Declare output ranges that are
    never exceeded: stgem raises an error for an output outside its range, and the ranges scale the robustness.
-2. Add a `Problem` with a unique id, the requirement, a witness and the landscape. For an integer output, use a
-   threshold halfway between integers (`count < 4.5`). Otherwise reaching the threshold exactly gives robustness 0,
-   and the witness test requires a strictly negative robustness.
+2. Add a `Problem` with a unique id, the requirement, a counterexample and the landscape. For an integer output, use
+   a threshold halfway between integers (`count < 4.5`). Otherwise reaching the threshold exactly gives robustness
+   0, and the counterexample test requires a strictly negative robustness.
 3. Run `pytest tests/synthetic_benchmark` and `python -m benchmark.calibrate --problems <id>`, then update
    PROBLEMS.md (`python -m benchmark.problems_table > benchmark/PROBLEMS.md`).
 

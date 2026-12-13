@@ -75,15 +75,15 @@ def bucket(u: U20) -> FeatureVector(features=[Signal("level", min_value=0, max_v
 
 PROBLEMS = [
     Problem("pulse_counter", pulse_counter, "always[0,12] count < 4.5",
-            witness={"u": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 0]}, landscape="staircase",
+            counterexample={"u": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 0]}, landscape="staircase",
             description="Five pulses, each followed by a low value, within 12 s."),
     Problem("sequence_lock", sequence_lock, "always[0,15] stage < 3.5",
-            witness={"u": [7, 2, 5, 8] + [0] * 11}, landscape="staircase",
+            counterexample={"u": [7, 2, 5, 8] + [0] * 11}, landscape="staircase",
             description="Visit four levels in order. The robustness counts the stages reached so far."),
     Problem("debounce", debounce, "always[0,12] timer < 3.5",
-            witness={"u": [0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0]}, landscape="plateau",
+            counterexample={"u": [0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0]}, landscape="plateau",
             description="Keep u above 0.9 for 3.5 s: the timer is 0 unless u is already high."),
     Problem("bucket", bucket, "always[0,20] level < 8",
-            witness={"u": [1] * 20}, landscape="deceptive",
+            counterexample={"u": [1] * 20}, landscape="deceptive",
             description="Fill the bucket: high inputs fill it, but any input below 0.1 empties it."),
 ]

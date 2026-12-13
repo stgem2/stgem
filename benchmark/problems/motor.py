@@ -52,15 +52,15 @@ def motor(r: REF, load: LOAD) \
 
 PROBLEMS = [
     Problem("motor_overshoot", motor, "always[0,10] w < 108.8",
-            witness={"r": [100] * 5, "load": [0.0] * 5}, landscape="smooth",
+            counterexample={"r": [100] * 5, "load": [0.0] * 5}, landscape="smooth",
             description="Overshoot above 108.8 rad/s: needs the largest reference and no load for most of the time."),
     Problem("motor_reverse", motor, "always[0,10] w > -36",
-            witness={"r": [32.1, 44.0, 88.7, 99.8, 0.1], "load": [0.01, 0.0189, 0.0256, 0.0013, 0.0121]},
+            counterexample={"r": [32.1, 44.0, 88.7, 99.8, 0.1], "load": [0.01, 0.0189, 0.0256, 0.0013, 0.0121]},
             landscape="smooth",
             description="Make the motor run backwards: the integrator must wind up for long before a large "
                         "step down, which then overshoots below 0."),
     Problem("motor_settle", motor, "always[0,7] (|r - w| > 10 -> eventually[0,3] |r - w| < 10)",
-            witness={"r": [100.0, 86.8, 88.0, 6.0, 99.9], "load": [0.0489, 0.0129, 0.0378, 0.0497, 0.0156]},
+            counterexample={"r": [100.0, 86.8, 88.0, 6.0, 99.9], "load": [0.0489, 0.0129, 0.0378, 0.0497, 0.0156]},
             landscape="multimodal",
             description="Keep the tracking error above 10 rad/s for 3 s after it first exceeds 10."),
 ]

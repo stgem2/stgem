@@ -55,17 +55,17 @@ def room(t_out: T_OUT, window: WINDOW) \
 
 PROBLEMS = [
     Problem("room_cold", room, "always[10,60] T > 15.3",
-            witness={"t_out": [-25] * 6, "window": [1] * 6}, landscape="smooth",
+            counterexample={"t_out": [-25] * 6, "window": [1] * 6}, landscape="smooth",
             description="Cool the room below 15.3 C despite the heater: very cold and an open window."),
     Problem("room_overshoot", room, "always[0,60] T < 22.5",
-            witness={"t_out": [3.1088, -13.3288, -14.4735, -23.1028, 14.8718, -9.3144],
+            counterexample={"t_out": [3.1088, -13.3288, -14.4735, -23.1028, 14.8718, -9.3144],
                      "window": [0.2783, 0.9912, 0.577, 0.6368, 0.0183, 0.0921]},
             landscape="deceptive",
             description="Overshoot above 22.5 C: the outside must turn warm and the window close while the "
                         "radiator is hot. Cold outside helps the heater run but hurts the overshoot. The heater "
                         "switching makes the falsifying set thin (about 0.1 C wide in T_out)."),
     Problem("room_heater_on", room, "always[0,15] (heater > 0.5 -> eventually[0,45] heater < 0.5)",
-            witness={"t_out": [-25] * 6, "window": [1] * 6}, landscape="plateau",
+            counterexample={"t_out": [-25] * 6, "window": [1] * 6}, landscape="plateau",
             description="Keep the heater on for 45 min in a row. The heater output is 0 or 1, so the "
                         "robustness has only two values."),
 ]

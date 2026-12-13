@@ -93,20 +93,20 @@ def car(throttle: THROTTLE, brake: BRAKE) \
 
 PROBLEMS = [
     Problem("car_speed", car, "always[0,30] speed < 130",
-            witness={"throttle": [100] * 6, "brake": [0] * 6}, landscape="smooth",
+            counterexample={"throttle": [100] * 6, "brake": [0] * 6}, landscape="smooth",
             description="Reach 130 km/h: needs high throttle and no brake almost all the time."),
     Problem("car_rpm", car, "always[0,30] rpm < 4900",
-            witness={"throttle": [100] * 6, "brake": [0] * 6}, landscape="multimodal",
+            counterexample={"throttle": [100] * 6, "brake": [0] * 6}, landscape="multimodal",
             description="Rev the engine above 4900 rpm: the gear shifts limit the engine speed, only "
                         "full throttle in 2nd gear gets there."),
     Problem("car_rpm_speed", car, "(always[0,30] rpm < 3000) -> (always[0,20] speed < 70)",
-            witness={"throttle": [56, 31, 63, 30, 26, 36], "brake": [55, 38, 12, 248, 111, 246]},
+            counterexample={"throttle": [56, 31, 63, 30, 26, 36], "brake": [55, 38, 12, 248, 111, 246]},
             landscape="deceptive",
             description="Reach 70 km/h within 20 s without ever exceeding 3000 rpm. More throttle gives "
                         "more speed but also more rpm; the falsifying inputs are a thin set."),
     Problem("car_kickdown", car,
             "always[0,27] ((gear < 3.5 and eventually[0,0.2] gear > 3.5) -> always[0.2,1] gear > 3.5)",
-            witness={"throttle": [7, 26, 81, 47, 45, 97], "brake": [104, 14, 127, 50, 27, 185]},
+            counterexample={"throttle": [7, 26, 81, 47, 45, 97], "brake": [104, 14, 127, 50, 27, 185]},
             landscape="staircase",
             description="Shift down from 4th gear within 1 s of shifting up into it: a throttle step "
                         "must come right after the upshift."),
