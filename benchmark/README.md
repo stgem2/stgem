@@ -1,8 +1,8 @@
 # Synthetic falsification benchmark
 
-50 falsification problems written in Python only (no MATLAB), a harness that runs a falsification algorithm on them
+50 falsification problems written in Python only (no MATLAB), a harness that runs a test suite generator on them
 and records the results, and a report that summarizes and compares results. Use it to check that a change to stgem
-does not make falsification worse, and to develop and tune algorithms.
+does not make falsification worse, and to develop and tune test suite generators.
 
 ## Problems
 
@@ -12,12 +12,12 @@ falsification. Several problems share the same SUT with different requirements.
 
 Each problem also has a **counterexample**, an input that violates the requirement with a strictly negative
 robustness. It proves that the problem is falsifiable. `tests/synthetic_benchmark` checks every counterexample. The
-harness never shows the counterexample to the algorithm.
+harness never shows the counterexample to the test suite generator.
 
 The problems vary in three ways:
 
 - **Input dimension**: from 1 to 30 values. Signal inputs count one value per control point.
-- **Landscape**: how much the robustness tells the algorithm about where the falsifying inputs are.
+- **Landscape**: how much the robustness tells the test suite generator about where the falsifying inputs are.
 
   | landscape | meaning | problems |
   |---|---|---|
@@ -30,7 +30,7 @@ The problems vary in three ways:
 - **Difficulty**: [calibration.json](calibration.json) gives, for each problem, the fraction of uniformly random
   inputs that falsify it (estimated from 50 000 samples). It also gives the probability that random search succeeds
   within 300 and 1500 tests. The problems range from sanity checks that random search almost always solves to
-  problems it practically never solves. Those can only be solved by an algorithm that uses some sort of adaptive
+  problems it practically never solves. Those can only be solved by a test suite generator that uses some sort of adaptive
   testing.
 
 | file | SUT | inputs |
@@ -53,54 +53,62 @@ The problems vary in three ways:
 From the repository root, in the stgem virtual environment:
 
 ```shell
-# One algorithm, all problems, 10 seeds, 300 tests per run, results appended to a JSON lines file.
-python -m benchmark.run --algorithm OGAN --budget 300 --seeds 10 --workers 8 --out benchmark/results/ogan.jsonl
+# One test suite generator, all problems, 10 seeds, 300 tests per run, results appended to a JSON lines file.
+python -m benchmark.run --testsuitegenerator OGAN --budget 300 --seeds 10 --workers 8 --out benchmark/results/ogan.jsonl
 
 # A subset of the problems.
-python -m benchmark.run --algorithm Random --problems 'sphere*' tank_low --out results/random.jsonl
-python -m benchmark.run --algorithm OGAN --landscapes smooth deceptive --out results/ogan-smooth.jsonl
+python -m benchmark.run --testsuitegenerator Random --problems 'sphere*' tank_low --out results/random.jsonl
+python -m benchmark.run --testsuitegenerator OGAN --landscapes smooth deceptive --out results/ogan-smooth.jsonl
 
-# Tuning: options are deep-merged into the algorithm's parameters. The label names the configuration in reports.
-python -m benchmark.run --algorithm OGAN --label ogan-de150 \
+# Tuning: options are deep-merged into the test suite generator's parameters. The label names the configuration in reports.
+python -m benchmark.run --testsuitegenerator OGAN --label ogan-de150 \
     --options '{"model_parameters": {"train_settings": {"discriminator_epochs": 150}}}' --out results/de150.jsonl
 ```
 
-The algorithms are listed in [algorithms.py](algorithms.py). In stgem, a test suite generator decides when to
+Each test suite generator is a module of [testsuitegenerators/](testsuitegenerators), one per test suite generator; [testsuitegenerator.py](testsuitegenerator.py) finds and
+builds them. In stgem, a test suite generator decides when to
 explore and when to exploit, and a test generator proposes the next test. They do not combine freely: only the two
 explore-exploit suite generators accept any test generator, while the others build their own.
 
 - `Random`, `OGAN`, `WOGAN` and `BO` are what `stgem.task.falsify` does with that `exploit_generator`.
   `OGAN` is falsify's default: 20 % random search, then OGAN.
+- `BO_E5` is `BO` with 5 % of the budget for random exploration instead of 20 %; option `exploration` changes
+  the share, `generator_parameters` and `model_parameters` go to the BO generator and its GP.
 - `ExploreExploit` puts any test generator inside an explore-exploit suite generator. Its options:
-  - `generator`: `Random`, `OGAN` (default), `WOGAN` or `BO`;
+  - `generator`: any registered test generator: `Random`, `OGAN` (default), `WOGAN` or `BO`;
   - `generator_parameters` and `model_parameters`: deep-merged into the defaults that falsify uses;
   - `suite`: `explore_exploit` (default, `ExploreExploitOneGoal`) or `probabilistic`
     (`ProbabilisticExploreExploitOneGoal`, which explores with probability min robustness + 0.05);
   - `exploration` (default 0.2) and `training` (default 1.0): shares of the budget.
 
-  With no options it is the same algorithm as `OGAN`.
+  With no options it is the same test suite generator as `OGAN`.
 - `OGAN_TSG`, `WOGAN_TSG` and `CFOGAN_TSG` are the suite generators that build their own
   generator, with their "default" preset (CFOGAN: "cf"). Options are deep-merged into the preset. CFOGAN runs
   without transfer learning, so runs do not share weights through files.
-- A new algorithm needs no change to the benchmark: write a factory `factory(problem, budget, **options)` that
-  returns the keyword arguments for `falsify` (`{"exploit_generator": ...}` or `{"test_suite_generator": ...}`) and
-  pass `--algorithm mymodule:factory`.
+- A new test suite generator is a new module in [testsuitegenerators/](testsuitegenerators) and needs no other change: write a factory
+  `factory(problem, budget, **options)` that returns the keyword arguments for `falsify`
+  (`{"exploit_generator": ...}` or `{"test_suite_generator": ...}`) and register it with
+  `@testsuitegenerator("Name", options=(...))` from `benchmark.testsuitegenerator`. `options` lists the options it accepts (`None`:
+  any); `alpha=True` marks a draft. A module that builds a stgem test generator also registers the builder with
+  `@generator("Name")`, which makes it available to `ExploreExploit`. The harness imports every module of the
+  package, so the name works on the command line at once.
+- A factory outside this repository needs no registration: pass `--testsuitegenerator mymodule:factory`.
 
 ```shell
 # WOGAN inside the probabilistic explore-exploit suite generator.
-python -m benchmark.run --algorithm ExploreExploit --label wogan-prob \
+python -m benchmark.run --testsuitegenerator ExploreExploit --label wogan-prob \
     --options '{"generator": "WOGAN", "suite": "probabilistic"}' --out results/wogan-prob.jsonl
 ```
 
 A run stops at the first falsifying test (robustness <= 0, stgem's convention) or when the budget is used. Runs
-execute in parallel processes, with one torch thread each. A run is identified by its problem, algorithm, options,
+execute in parallel processes, with one torch thread each. A run is identified by its problem, test suite generator, options,
 budget and seed. Runs already in the output file are skipped, so an interrupted benchmark continues where it stopped.
 `--history` also stores the robustness of every test, for anytime-performance curves. The harness refuses to run
 when the `CICD` environment variable is set, because stgem then uses faster, different parameters.
 
-Each line of the output file is one run: `problem`, `landscape`, `input_dimension`, `algorithm`, `options`,
+Each line of the output file is one run: `problem`, `landscape`, `input_dimension`, `testsuitegenerator`, `options`,
 `budget`, `seed`, `falsified`, `tests_to_falsify` (1-based index of the first falsifying test), `executed_tests`,
-`min_robustness` (scaled, as the algorithm sees it), `wall_time_s`, `error`, the stgem version and commit, the
+`min_robustness` (scaled, as the test suite generator sees it), `wall_time_s`, `error`, the stgem version and commit, the
 Python version and the time. The machine is described by `os`, `arch`, `cpu` and `cpu_count`, plus an optional
 `--machine` name. The harness records no host name, and it removes local paths from error messages and tracebacks,
 so that result files can be published. `factory` and `factory_sha256` name the factory and hash the file that defines it: the stgem commit
@@ -148,7 +156,7 @@ Per problem, 10 seeds only detect large drops (a problem at 8/10 must fall to 3/
 24/30 to 17/30). Use 30 seeds for a regression check, and 10 seeds to screen many configurations while tuning, then
 rerun the best ones with 30. `--seeds 30` on an existing file only runs the missing seeds.
 
-To check a change to stgem: run the same algorithm, budget and seeds on main and on the branch, on the same machine,
+To check a change to stgem: run the same test suite generator, budget and seeds on main and on the branch, on the same machine,
 then compare. With OGAN at a budget of 300, one run takes 10-60 s, so 50 problems x 30 seeds take about 70 minutes on
 14 cores.
 
@@ -189,8 +197,8 @@ plateau 0.29 / 0.34, deceptive 0.19 / 0.32. No run ended in an error.
 
 OGAN is far better than random search on smooth problems, and less so on plateau and deceptive ones. On hole_d3 it
 is significantly worse than random search (after Holm's correction); rosenbrock_d2, trap_d2 and room_heater_on are
-marked worse without correction. Neither algorithm solved sphere_d20, rastrigin_d6 or spring_decay in any run, and
-OGAN solved ellipsoid_d6 and car_rpm_speed in only 1 of 30 runs; these problems leave room for better algorithms.
+marked worse without correction. Neither test suite generator solved sphere_d20, rastrigin_d6 or spring_decay in any run, and
+OGAN solved ellipsoid_d6 and car_rpm_speed in only 1 of 30 runs; these problems leave room for better test suite generators.
 
 Compared with the earlier baseline on main 6f4b3e3 (`git log -- benchmark/results`), Random is identical and OGAN
 is unchanged overall (0.485 -> 0.482, p = 0.39). Before the float32 fix, 28 of the 60 OGAN pendulum runs crashed;

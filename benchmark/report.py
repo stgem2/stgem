@@ -1,7 +1,7 @@
 """Summarize and compare benchmark results written by benchmark.run.
 
 Summary of one or more result files (one column per configuration, i.e. per
-algorithm, options, budget and label):
+test suite generator, options, budget and label):
 
     python -m benchmark.report benchmark/results/ogan.jsonl benchmark/results/random.jsonl
 
@@ -48,7 +48,7 @@ CALIBRATION = Path(__file__).resolve().parent / "calibration.json"
 
 
 def config_name(record: dict) -> str:
-    name = record.get("label") or record["algorithm"]
+    name = record.get("label") or record["testsuitegenerator"]
     if record.get("options") and not record.get("label"):
         name += " " + json.dumps(record["options"], sort_keys=True)
     return f"{name} @{record['budget']}"
@@ -68,7 +68,7 @@ def group(records):
     for name, runs in groups.items():
         hashes = {r.get("factory_sha256") for p in runs.values() for r in p} - {None}
         if len(hashes) > 1:
-            print(f"Warning: the runs of {name} come from {len(hashes)} versions of the algorithm's source file "
+            print(f"Warning: the runs of {name} come from {len(hashes)} versions of the test suite generator's source file "
                   f"(factory_sha256 {', '.join(sorted(hashes))}).", file=sys.stderr)
     return groups
 

@@ -1,20 +1,19 @@
-"""Run a falsification algorithm on the benchmark problems and record the results.
+"""Run a test suite generator on the benchmark problems and record the results.
 
-Each run is one problem, one algorithm and one seed. It stops at the first
+Each run is one problem, one test suite generator and one seed. It stops at the first
 falsifying test or when the budget of executed tests is used up. Every run
 appends one JSON line to the output file, so an interrupted benchmark can be
-continued: runs already in the file (same problem, algorithm, options, budget
+continued: runs already in the file (same problem, test suite generator, options, budget
 and seed) are skipped.
 
 usage:
-    python -m benchmark.run --algorithm OGAN --budget 300 --seeds 10 --workers 8 \\
+    python -m benchmark.run --testsuitegenerator OGAN --budget 300 --seeds 10 --workers 8 \\
         --out benchmark/results/ogan.jsonl [--problems 'sphere*' tank_low] [--landscapes smooth]
         [--options '{"model_parameters": {"train_settings": {"discriminator_epochs": 150}}}']
         [--label my-experiment] [--machine laptop-a] [--history]
 
-Algorithms: see benchmark/algorithms.py (Random, OGAN, ExploreExploit, OGAN_TSG,
-WOGAN, WOGAN_TSG, CFOGAN_TSG, BO) or give module:function. Summarize the results with
-python -m benchmark.report.
+Test suite generators: the names registered by the modules of benchmark/testsuitegenerators/ (see
+--help), or module:function. Summarize the results with python -m benchmark.report.
 """
 
 import argparse
@@ -85,7 +84,7 @@ def strip_paths(text: str) -> str:
 
 def run_key(record: dict) -> tuple:
     """What identifies a run: the same key means the same experiment."""
-    return (record["problem"], record["algorithm"], json.dumps(record["options"], sort_keys=True),
+    return (record["problem"], record["testsuitegenerator"], json.dumps(record["options"], sort_keys=True),
             record["budget"], record["seed"])
 
 
@@ -100,13 +99,13 @@ def _init_worker():
     stgem.logging.basicConfig(stgem.logging.WARNING)
 
 
-def run_one(problem_id: str, algorithm: str, options: dict, budget: int, seed: int,
+def run_one(problem_id: str, testsuitegenerator: str, options: dict, budget: int, seed: int,
             history: bool = False) -> dict:
     """Run one falsification and return its record."""
     import numpy as np  # pylint: disable=import-outside-toplevel
     from stgem.limit import ExecutionCount  # pylint: disable=import-outside-toplevel
     from stgem.task import falsify  # pylint: disable=import-outside-toplevel
-    from benchmark.algorithms import get_factory  # pylint: disable=import-outside-toplevel
+    from benchmark.testsuitegenerator import get_factory  # pylint: disable=import-outside-toplevel
     from benchmark.problems import PROBLEMS  # pylint: disable=import-outside-toplevel
 
     problem = PROBLEMS[problem_id]
@@ -114,14 +113,14 @@ def run_one(problem_id: str, algorithm: str, options: dict, budget: int, seed: i
         "problem": problem_id,
         "landscape": problem.landscape,
         "input_dimension": problem.input_dimension,
-        "algorithm": algorithm,
+        "testsuitegenerator": testsuitegenerator,
         "options": options,
         "budget": budget,
         "seed": seed,
     }
     start = time.perf_counter()
     try:
-        kwargs = get_factory(algorithm)(problem, budget, **options)
+        kwargs = get_factory(testsuitegenerator)(problem, budget, **options)
         # falsify prints a summary of the run; keep the worker quiet.
         with contextlib.redirect_stdout(io.StringIO()):
             _, results, _ = falsify(problem.sut, problem.requirement, limit=ExecutionCount(budget), seed=seed,
@@ -160,11 +159,13 @@ def load_records(path) -> list:
 
 
 def main(argv=None):
+    from benchmark.testsuitegenerator import testsuitegenerators  # pylint: disable=import-outside-toplevel
     from benchmark.problems import select  # pylint: disable=import-outside-toplevel
 
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--algorithm", required=True, help="A name from benchmark/algorithms.py or module:function.")
-    parser.add_argument("--options", default="{}", help="JSON object passed to the algorithm factory.")
+    parser.add_argument("--testsuitegenerator", required=True, help=f"One of {', '.join(sorted(testsuitegenerators()))} (benchmark/testsuitegenerators/), or "
+                             "module:function.")
+    parser.add_argument("--options", default="{}", help="JSON object passed to the test suite generator factory.")
     parser.add_argument("--budget", type=int, default=300, help="Maximum executed tests per run (default 300).")
     parser.add_argument("--seeds", type=int, default=10, help="Number of seeds per problem (default 10).")
     parser.add_argument("--first-seed", type=int, default=1, help="Seeds are first-seed, first-seed + 1, ...")
@@ -185,8 +186,8 @@ def main(argv=None):
     options = json.loads(args.options)
     if not isinstance(options, dict):
         sys.exit("--options must be a JSON object.")
-    from benchmark.algorithms import alpha_warning  # pylint: disable=import-outside-toplevel
-    warning = alpha_warning(args.algorithm, options)
+    from benchmark.testsuitegenerator import alpha_warning  # pylint: disable=import-outside-toplevel
+    warning = alpha_warning(args.testsuitegenerator, options)
     if warning:
         print(f"Warning: {warning}", file=sys.stderr)
     problems = select(args.problems, args.landscapes)
@@ -196,7 +197,7 @@ def main(argv=None):
     todo = []
     for problem in problems:
         for seed in seeds:
-            key = (problem.id, args.algorithm, json.dumps(options, sort_keys=True), args.budget, seed)
+            key = (problem.id, args.testsuitegenerator, json.dumps(options, sort_keys=True), args.budget, seed)
             if key not in done:
                 todo.append((problem.id, seed))
     print(f"{len(problems)} problems x {len(seeds)} seeds: {len(todo)} runs to do, "
@@ -205,10 +206,10 @@ def main(argv=None):
         return
 
     from importlib.metadata import version  # pylint: disable=import-outside-toplevel
-    from benchmark.algorithms import factory_source  # pylint: disable=import-outside-toplevel
+    from benchmark.testsuitegenerator import factory_source  # pylint: disable=import-outside-toplevel
     context = {
         "label": args.label,
-        **factory_source(args.algorithm),
+        **factory_source(args.testsuitegenerator),
         "stgem_version": version("stgem"),
         "stgem_commit": git_commit(),
         "python": platform.python_version(),
@@ -220,7 +221,7 @@ def main(argv=None):
     finished = falsified = errors = 0
     with ProcessPoolExecutor(max_workers=args.workers, initializer=_init_worker) as pool, \
             open(args.out, "a", encoding="utf-8") as out:
-        futures = [pool.submit(run_one, pid, args.algorithm, options, args.budget, seed, args.history)
+        futures = [pool.submit(run_one, pid, args.testsuitegenerator, options, args.budget, seed, args.history)
                    for pid, seed in todo]
         for future in as_completed(futures):
             record = future.result()

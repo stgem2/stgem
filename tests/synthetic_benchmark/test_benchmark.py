@@ -8,7 +8,8 @@ import pytest
 
 from benchmark.problem import LANDSCAPES
 from benchmark.problems import PROBLEMS, select
-from benchmark import algorithms, report, run
+from benchmark import testsuitegenerator, report, run
+from benchmark.testsuitegenerators.explore_exploit import explore_exploit
 from stgem.monitor.stl import as_robustness_monitor
 from stgem.sut import as_SystemUnderTest
 
@@ -59,7 +60,7 @@ def test_harness_and_report(tmp_path, capsys, monkeypatch):
     # CI sets CICD (faster stgem parameters), which the harness refuses.
     monkeypatch.delenv("CICD", raising=False)
     out = tmp_path / "random.jsonl"
-    argv = ["--algorithm", "Random", "--budget", "20", "--seeds", "2", "--workers", "2",
+    argv = ["--testsuitegenerator", "Random", "--budget", "20", "--seeds", "2", "--workers", "2",
             "--problems", "sphere_d2", "tank_low", "--out", str(out)]
     run.main(argv)
     records = run.load_records(out)
@@ -68,7 +69,7 @@ def test_harness_and_report(tmp_path, capsys, monkeypatch):
         assert r["error"] is None
         # Result files are published: no host name, only a machine description.
         assert "host" not in r and r["cpu_count"] and r["os"]
-        assert r["factory"] == "benchmark.algorithms:random_search" and r["factory_sha256"]
+        assert r["factory"] == "benchmark.testsuitegenerators.random_search:random_search" and r["factory_sha256"]
         assert r["executed_tests"] <= 20
         assert r["falsified"] == (r["min_robustness"] <= 0)
         if r["falsified"]:
@@ -106,7 +107,7 @@ def test_strip_paths():
 
 def _records(problem, falsified, budget=100):
     """Synthetic result records: one per entry of falsified (True/False)."""
-    return [{"problem": problem, "algorithm": "X", "options": {}, "budget": budget, "label": None,
+    return [{"problem": problem, "testsuitegenerator": "X", "options": {}, "budget": budget, "label": None,
              "seed": i, "falsified": f, "tests_to_falsify": 10 if f else None, "error": None}
             for i, f in enumerate(falsified)]
 
@@ -141,7 +142,7 @@ def test_compare_gate(capsys):
 
 
 def test_ogan_options_match_default():
-    # The OGAN factory with options builds the same algorithm as falsify's
+    # The OGAN factory with options builds the same test suite generator as falsify's
     # default, so a tuning experiment differs from the baseline only in what
     # the options change.
     default = run.run_one("sines_d3", "OGAN", {}, 40, 3)
@@ -152,12 +153,12 @@ def test_ogan_options_match_default():
     assert json.dumps(default["min_robustness"]) == json.dumps(generic["min_robustness"])
 
 
-@pytest.mark.parametrize("name", sorted(algorithms.ALGORITHMS))
+@pytest.mark.parametrize("name", sorted(testsuitegenerator.testsuitegenerators()))
 @pytest.mark.parametrize("pid", ["sines_d3", "tank_low"])
 def test_factories_build(name, pid):
     # Every preset builds its generator or suite generator, for a static and a
     # signal problem (dense and convolutional networks).
-    kwargs = algorithms.get_factory(name)(PROBLEMS[pid], 50)
+    kwargs = testsuitegenerator.get_factory(name)(PROBLEMS[pid], 50)
     assert set(kwargs) in ({"exploit_generator"}, {"test_suite_generator"})
 
 
@@ -168,7 +169,7 @@ def test_factories_build(name, pid):
     {"generator": "OGAN", "model_parameters": {"train_settings": {"discriminator_epochs": 5}}},
 ])
 def test_explore_exploit_options(options):
-    kwargs = algorithms.explore_exploit(PROBLEMS["tank_low"], 50, **options)
+    kwargs = explore_exploit(PROBLEMS["tank_low"], 50, **options)
     assert set(kwargs) == {"test_suite_generator"}
 
 
@@ -176,16 +177,27 @@ def test_explore_exploit_options(options):
                                      {"generator": "Random", "generator_parameters": {"x": 1}}])
 def test_explore_exploit_rejects_bad_options(options):
     with pytest.raises(ValueError):
-        algorithms.explore_exploit(PROBLEMS["tank_low"], 50, **options)
+        explore_exploit(PROBLEMS["tank_low"], 50, **options)
 
 
 def test_alpha_warning(monkeypatch):
-    assert algorithms.alpha_warning("OGAN", {}) is None
-    monkeypatch.setattr(algorithms, "ALPHA", {"OGAN"})
-    assert "alpha" in algorithms.alpha_warning("OGAN", {})
+    assert testsuitegenerator.alpha_warning("OGAN", {}) is None
+    monkeypatch.setattr(testsuitegenerator, "_ALPHA", {"OGAN"})
+    assert "alpha" in testsuitegenerator.alpha_warning("OGAN", {})
 
 
 def test_factory_source():
-    source = algorithms.factory_source("OGAN")
-    assert source["factory"] == "benchmark.algorithms:ogan" and len(source["factory_sha256"]) == 12
-    assert algorithms.factory_source("benchmark.algorithms:ogan") == source
+    source = testsuitegenerator.factory_source("OGAN")
+    assert source["factory"] == "benchmark.testsuitegenerators.ogan:ogan" and len(source["factory_sha256"]) == 12
+    assert testsuitegenerator.factory_source("benchmark.testsuitegenerators.ogan:ogan") == source
+
+
+def test_unknown_testsuitegenerator():
+    with pytest.raises(ValueError, match="Known:"):
+        testsuitegenerator.get_factory("NoSuchTestSuiteGenerator")
+
+
+def test_registered_options_are_checked():
+    # The registry rejects unknown options before the factory runs.
+    with pytest.raises(ValueError):
+        testsuitegenerator.get_factory("BO")(PROBLEMS["sines_d3"], 50, exploration=0.1)

@@ -9,7 +9,7 @@ Every problem also carries a counterexample: an input for which the
 requirement is violated (STL robustness < 0). The counterexample proves that
 the problem can be falsified. The tests in tests/synthetic_benchmark check
 every counterexample. The harness never gives the counterexample to the
-algorithm under test.
+test suite generator under test.
 """
 
 import copy
@@ -40,7 +40,7 @@ class Problem:
     Attributes:
         id: Unique name of the problem, e.g. "sphere_d2".
         sut: A Python function with stgem feature annotations.
-        requirement: The STL requirement that the algorithm tries to falsify.
+        requirement: The STL requirement that the test suite generator tries to falsify.
         counterexample: Input values (by input name) that falsify the requirement.
             A Real input takes a number; a signal or vector input takes its
             list of control points.
@@ -62,7 +62,7 @@ class Problem:
 
     @property
     def input_dimension(self) -> int:
-        """Number of real values the algorithm chooses (control points included)."""
+        """Number of real values the test suite generator chooses (control points included)."""
         return as_SystemUnderTest(self.sut).new_ifv().dimension
 
     @property
