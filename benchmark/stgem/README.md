@@ -112,27 +112,28 @@ which Falsipy cannot check on its own.
 
 ## Results
 
-[results/](results) holds runs of seven test suite generators on all 74 problems of Falsipy 0.1.0, 30 seeds, budget
-300, made at stgem main b044542 on CSC's Roihu supercomputer (AMD EPYC 9965, one process per run, 256 runs at a time;
-`--machine roihu-cpu`). [REPORT.md](results/REPORT.md) is the full `falsipy.report` table. No run ended in an error.
-Use them as the reference when checking a change to stgem: `report --compare` only compares the problems that both
-files contain.
+[results/](results) holds runs of seven test suite generators on all 74 problems of Falsipy 0.2.0, 30 seeds, budget
+300, made on CSC's Roihu supercomputer (AMD EPYC 9965, one process per run; `--machine roihu-cpu`): the 46 problems
+that Falsipy 0.2.0 left unchanged at stgem main b044542, 256 runs at a time, and the 28 ARCH-like problems (tag
+`archcomplike`), which 0.2.0 made harder, at 8737ac4, 128 runs at a time. [REPORT.md](results/REPORT.md) is the full
+`falsipy.report` table. No run ended in an error. Use them as the reference when checking a change to stgem:
+`report --compare` only compares the problems that both files contain.
 
 | configuration | falsification rate | mean tests per run | wall time per run |
 |---|---|---|---|
-| Random (`random-300.jsonl`) | 0.33 | 236 | 2.3 s |
-| OGAN, falsify's default (`ogan-300.jsonl`) | 0.59 | 164 | 95 s |
-| OGAN_TSG (`ogan-tsg-300.jsonl`) | 0.55 | 180 | 101 s |
-| WOGAN (`wogan-300.jsonl`) | 0.64 | 181 | 16 s |
-| WOGAN_TSG (`wogan-tsg-300.jsonl`) | 0.59 | 186 | 9 s |
-| BO (`bo-300.jsonl`) | 0.84 | 114 | 355 s |
-| BO_E5 (`bo-e5-300.jsonl`) | 0.83 | 94 | 378 s |
+| Random (`random-300.jsonl`) | 0.18 | 267 | 3.8 s |
+| OGAN, falsify's default (`ogan-300.jsonl`) | 0.56 | 175 | 99 s |
+| OGAN_TSG (`ogan-tsg-300.jsonl`) | 0.54 | 188 | 102 s |
+| WOGAN (`wogan-300.jsonl`) | 0.56 | 209 | 18 s |
+| WOGAN_TSG (`wogan-tsg-300.jsonl`) | 0.51 | 217 | 11 s |
+| BO (`bo-300.jsonl`) | 0.83 | 121 | 366 s |
+| BO_E5 (`bo-e5-300.jsonl`) | 0.82 | 99 | 387 s |
 
-The 24 ARCH-COMP analogues are easier than the other 50 problems: random search falsifies 0.63 of their runs against
-0.18. No test suite generator solved `condenser_band` in any run.
+Random search falsifies 0.16 of the runs on the 28 ARCH-like problems (0.55 with Falsipy 0.1.0) and 0.19 on the
+other 46. No test suite generator solved `condenser_band` in any run.
 
 Wall times are those of a fully loaded node and are about three times those of a MacBook core: compare them only
 with other runs on Roihu. BO is slow on the high-dimensional problems: a run of BO on `car_speed_fine` (62 inputs)
-takes up to an hour there. Runs are deterministic on one machine but differ slightly between machines (torch
+takes up to two and a half hours there. Runs are deterministic on one machine but differ slightly between machines (torch
 numerics), so to check a change, run main and the branch on the same machine rather than comparing with these
 files across machines.
