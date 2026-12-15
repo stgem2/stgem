@@ -18,7 +18,7 @@ speed rpm and gear (1-4).
 
 import numpy as np
 
-from benchmark.falsipy.problem import Output, PiecewiseConstant, PiecewiseLinear, Problem, SignalInput, System
+from ..problem import Output, PiecewiseConstant, PiecewiseLinear, Problem, SignalInput, System
 
 DT = 0.1
 HORIZON = 30

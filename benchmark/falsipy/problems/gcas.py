@@ -21,7 +21,7 @@ import math
 
 import numpy as np
 
-from benchmark.falsipy.problem import Output, Parameter, Problem, System, sample_times
+from ..problem import Output, Parameter, Problem, System, sample_times
 
 DT = 0.05
 HORIZON = 15

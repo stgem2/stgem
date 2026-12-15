@@ -25,7 +25,7 @@ import math
 
 import numpy as np
 
-from benchmark.falsipy.problem import Output, PiecewiseLinear, Problem, SignalInput, System
+from ..problem import Output, PiecewiseLinear, Problem, SignalInput, System
 
 DT = 0.2
 HORIZON = 630

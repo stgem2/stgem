@@ -8,7 +8,7 @@ pieces of 1 s, sampled every 0.1 s.
 
 import numpy as np
 
-from benchmark.falsipy.problem import Output, PiecewiseConstant, Problem, SignalInput, System
+from ..problem import Output, PiecewiseConstant, Problem, SignalInput, System
 
 DT = 0.1
 

@@ -9,7 +9,7 @@ robustness does not help, and how well it uses coarse information.
 
 import numpy as np
 
-from benchmark.falsipy.problem import Output, Parameter, Problem, System
+from ..problem import Output, Parameter, Problem, System
 
 T4 = np.array([0.23, 0.71, 0.58, 0.12])
 LOCK = np.array([0.81, 0.27, 0.64, 0.12, 0.93, 0.46])

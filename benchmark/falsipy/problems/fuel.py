@@ -27,7 +27,7 @@ constant. Output: mu. The requirements also refer to the input theta.
 
 import numpy as np
 
-from benchmark.falsipy.problem import Output, Parameter, PiecewiseConstant, Problem, SignalInput, System
+from ..problem import Output, Parameter, PiecewiseConstant, Problem, SignalInput, System
 
 DT = 0.05
 HORIZON = 50

@@ -14,7 +14,7 @@ opening w in [0, 1], piecewise constant signals with 6 pieces of 10 min over
 
 import numpy as np
 
-from benchmark.falsipy.problem import Output, PiecewiseConstant, Problem, SignalInput, System
+from ..problem import Output, PiecewiseConstant, Problem, SignalInput, System
 
 DT = 0.5
 HORIZON = 60

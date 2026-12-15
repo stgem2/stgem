@@ -8,7 +8,7 @@ falsifying region.
 
 import numpy as np
 
-from benchmark.falsipy.problem import Output, Parameter, Problem, System
+from ..problem import Output, Parameter, Problem, System
 
 # Centres of the bowls. They are off-centre and off-diagonal on purpose:
 # algorithms that sample the centre or the corners of the input space first

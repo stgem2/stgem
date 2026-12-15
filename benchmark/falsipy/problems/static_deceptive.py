@@ -9,7 +9,7 @@ random search does not care.
 
 import numpy as np
 
-from benchmark.falsipy.problem import Output, Parameter, Problem, System
+from ..problem import Output, Parameter, Problem, System
 
 B5 = np.array([0.88, 0.13, 0.79, 0.91, 0.07])
 

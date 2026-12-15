@@ -21,7 +21,7 @@ of 5 s over 40 s (8 values). Output: the distance y.
 
 import numpy as np
 
-from benchmark.falsipy.problem import Output, PiecewiseConstant, Problem, SignalInput, System
+from ..problem import Output, PiecewiseConstant, Problem, SignalInput, System
 
 DT = 0.02
 HORIZON = 40

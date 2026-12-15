@@ -22,7 +22,7 @@ model: they compare gaps and nest temporal operators up to three levels.
 
 import numpy as np
 
-from benchmark.falsipy.problem import Output, PiecewiseConstant, Problem, SignalInput, System
+from ..problem import Output, PiecewiseConstant, Problem, SignalInput, System
 
 DT = 0.1
 HORIZON = 100

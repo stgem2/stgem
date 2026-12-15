@@ -8,7 +8,7 @@ import math
 
 import numpy as np
 
-from benchmark.falsipy.problem import Output, Parameter, Problem, System
+from ..problem import Output, Parameter, Problem, System
 
 SHIFT6 = np.array([1.1, -0.7, 2.3, -1.9, 0.4, 3.2])
 

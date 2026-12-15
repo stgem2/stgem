@@ -22,7 +22,7 @@ pressure p.
 
 import numpy as np
 
-from benchmark.falsipy.problem import Output, PiecewiseConstant, Problem, SignalInput, System
+from ..problem import Output, PiecewiseConstant, Problem, SignalInput, System
 
 DT = 0.05
 HORIZON = 35
