@@ -113,8 +113,9 @@ which Falsipy cannot check on its own.
 
 ## Baseline results
 
-The baselines cover the 50 original problems; the ARCH-COMP analogues have none yet. `report --compare` only
-compares the problems that both files contain. The baseline records were made before problem hashes were
+The baselines in [results/](results) cover the 50 original problems; [results/roihu/](results/roihu) covers all 74
+(see [All 74 problems on Roihu](#all-74-problems-on-roihu)). `report --compare` only compares the problems that both
+files contain. The baseline records were made before problem hashes were
 recorded and have been stamped since: with the current hash, since those problems compute exactly what they did,
 except for `debounce`. Its timer has since been fixed (it now starts at 0, so it stays within its declared range),
 so its runs carry the hash of the old `logic.py` and the report leaves them out.
@@ -140,3 +141,31 @@ suite generators.
 Compared with the earlier baseline on main 6f4b3e3 (`git log -- benchmark/results benchmark/stgem/results`), Random
 is identical and OGAN is unchanged overall (0.485 -> 0.482, p = 0.39). Before the float32 fix, 28 of the 60 OGAN
 pendulum runs crashed; now OGAN falsifies pendulum_half in 29 of 30 runs and pendulum_swing_up in 21 of 30.
+
+### All 74 problems on Roihu
+
+[results/roihu/](results/roihu) holds runs of seven test suite generators on all 74 problems of Falsipy 0.1.0, 30
+seeds, budget 300, made at stgem main b044542 on CSC's Roihu supercomputer (AMD EPYC 9965, one process per run,
+256 runs at a time; `--machine roihu-cpu`). [REPORT.md](results/roihu/REPORT.md) is the full `falsipy.report` table.
+No run ended in an error.
+
+| configuration | falsification rate | mean tests per run | wall time per run |
+|---|---|---|---|
+| Random (`random-300.jsonl`) | 0.33 | 236 | 2.3 s |
+| OGAN (`ogan-300.jsonl`) | 0.59 | 164 | 95 s |
+| OGAN_TSG (`ogan-tsg-300.jsonl`) | 0.55 | 180 | 101 s |
+| WOGAN (`wogan-300.jsonl`) | 0.64 | 181 | 16 s |
+| WOGAN_TSG (`wogan-tsg-300.jsonl`) | 0.59 | 186 | 9 s |
+| BO (`bo-300.jsonl`) | 0.84 | 114 | 355 s |
+| BO_E5 (`bo-e5-300.jsonl`) | 0.83 | 94 | 378 s |
+
+The 24 ARCH-COMP analogues are easier than the 50 original problems: random search falsifies 0.63 of their runs
+against 0.18. On the 50 original problems the rates agree with the Mac baselines above (Random 0.18, OGAN 0.49,
+BO 0.83, BO_E5 0.81, WOGAN 0.57, WOGAN_TSG 0.50, OGAN_TSG 0.40), and Random gives exactly the same runs as on the
+Mac except on `debounce`, whose problem has changed since. Comparing OGAN with its Mac baseline (`report --compare`)
+finds no significant difference (0.472 -> 0.480, p = 0.77). No test suite generator solved `condenser_band` in any
+run.
+
+Wall times are those of a fully loaded node and are about three times those of a MacBook core: compare them only
+with other runs on Roihu. BO is slow on the high-dimensional problems: a run of BO on `car_speed_fine` (62 inputs)
+takes up to an hour there.
