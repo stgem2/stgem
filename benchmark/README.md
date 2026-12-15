@@ -3,7 +3,7 @@
 [Falsipy](https://github.com/stgem2/falsipy) is a synthetic falsification benchmark: 74 falsification problems for
 cyber-physical systems, written in Python only (no MATLAB), described without reference to any falsification tool.
 This folder is the stgem side: a harness that runs stgem's test suite generators on Falsipy, calibrates the
-problems, checks their counterexamples, and holds the baseline results. Falsipy itself is a separate repository.
+problems, checks their counterexamples, and holds reference results. Falsipy itself is a separate repository.
 
 ## Setup
 
@@ -34,5 +34,5 @@ python -m falsipy.report results/ogan.jsonl
 ```
 
 [stgem/README.md](stgem/README.md) describes the harness in full: running and tuning test suite generators,
-regression checks, calibration and the baseline results. The problems, the result file format and the report are
+regression checks, calibration and the reference results. The problems, the result file format and the report are
 described in the [Falsipy README](https://github.com/stgem2/falsipy#readme).
