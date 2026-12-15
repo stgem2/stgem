@@ -11,7 +11,7 @@ import pytest
 from benchmark.falsipy import report
 from benchmark.falsipy.problem import (LANDSCAPES, Parameter, PiecewiseConstant, PiecewiseLinear, SignalInput,
                                        parametrization_from_dict)
-from benchmark.falsipy.problems import PROBLEMS, select
+from benchmark.falsipy.problems import MODULES, PROBLEM_SHA256, PROBLEMS, file_sha256, select
 
 IDS = list(PROBLEMS)
 
@@ -135,3 +135,44 @@ def test_compare_gate(capsys):
     # The same results are not a regression.
     assert not report.compare(base, base)["regressed"]
     capsys.readouterr()
+
+
+def test_problem_sha256(tmp_path):
+    # One hash per problem file: problems of one file share it.
+    assert set(PROBLEM_SHA256) == set(PROBLEMS)
+    assert PROBLEM_SHA256["car_speed"] == PROBLEM_SHA256["car_kickdown_fine"]
+    assert len(set(PROBLEM_SHA256.values())) == len(MODULES)
+    assert all(len(h) == 12 and int(h, 16) >= 0 for h in PROBLEM_SHA256.values())
+    # Line endings do not matter.
+    (tmp_path / "unix.py").write_bytes(b"x = 1\ny = 2\n")
+    (tmp_path / "windows.py").write_bytes(b"x = 1\r\ny = 2\r\n")
+    assert file_sha256(tmp_path / "unix.py") == file_sha256(tmp_path / "windows.py")
+
+
+def test_calibration_is_current():
+    # Every problem is calibrated for its current file: after changing a
+    # problem file, run python -m benchmark.stgem.calibrate --stale.
+    from benchmark.falsipy import CALIBRATION_FILE
+    calibration = json.loads(CALIBRATION_FILE.read_text())
+    stale = [pid for pid in PROBLEMS if calibration.get(pid, {}).get("problem_sha256") != PROBLEM_SHA256[pid]]
+    assert not stale
+
+
+def test_current_runs(capsys):
+    current = PROBLEM_SHA256["sphere_d2"]
+    records = (_records("sphere_d2", [True] * 2) + _records("sphere_d2", [False] * 3)
+               + _records("sphere_d5", [True] * 2) + _records("no_such_problem", [True]))
+    for r in records[:2]:
+        r["problem_sha256"] = current
+    for r in records[2:5]:
+        r["problem_sha256"] = "000000000000"
+    kept = report.current_runs(records)
+    # The stale runs of sphere_d2 and the unknown problem are left out; the
+    # runs of sphere_d5, with no hash, are kept.
+    assert [(r["problem"], r["falsified"]) for r in kept] == [("sphere_d2", True)] * 2 + [("sphere_d5", True)] * 2
+    err = capsys.readouterr().err
+    assert "3 runs were made with another version" in err and "no_such_problem" in err
+    # Runs without a hash are left out once the problem has current runs.
+    legacy = _records("sphere_d2", [False])
+    assert len(report.current_runs(records[:2] + legacy)) == 2
+    assert len(report.current_runs(records, any_version=True)) == 7

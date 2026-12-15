@@ -87,8 +87,8 @@ def strip_paths(text: str) -> str:
 
 def run_key(record: dict) -> tuple:
     """What identifies a run: the same key means the same experiment."""
-    return (record["problem"], record["testsuitegenerator"], json.dumps(record["options"], sort_keys=True),
-            record["budget"], record["seed"])
+    return (record["problem"], record.get("problem_sha256"), record["testsuitegenerator"],
+            json.dumps(record["options"], sort_keys=True), record["budget"], record["seed"])
 
 
 def _init_worker():
@@ -109,12 +109,13 @@ def run_one(problem_id: str, testsuitegenerator: str, options: dict, budget: int
     from stgem.limit import ExecutionCount  # pylint: disable=import-outside-toplevel
     from stgem.task import falsify  # pylint: disable=import-outside-toplevel
     from benchmark.stgem.testsuitegenerator import get_factory  # pylint: disable=import-outside-toplevel
-    from benchmark.falsipy.problems import PROBLEMS  # pylint: disable=import-outside-toplevel
+    from benchmark.falsipy.problems import PROBLEM_SHA256, PROBLEMS  # pylint: disable=import-outside-toplevel
     from benchmark.stgem.sut import stgem_function  # pylint: disable=import-outside-toplevel
 
     problem = PROBLEMS[problem_id]
     record = {
         "problem": problem_id,
+        "problem_sha256": PROBLEM_SHA256[problem_id],
         "landscape": problem.landscape,
         "input_dimension": problem.input_dimension,
         "testsuitegenerator": testsuitegenerator,
@@ -158,7 +159,7 @@ def run_one(problem_id: str, testsuitegenerator: str, options: dict, budget: int
 
 def main(argv=None):
     from benchmark.stgem.testsuitegenerator import testsuitegenerators  # pylint: disable=import-outside-toplevel
-    from benchmark.falsipy.problems import select  # pylint: disable=import-outside-toplevel
+    from benchmark.falsipy.problems import PROBLEM_SHA256, select  # pylint: disable=import-outside-toplevel
 
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--testsuitegenerator", required=True, help=f"One of {', '.join(sorted(testsuitegenerators()))} (benchmark/stgem/testsuitegenerators/), or "
@@ -197,7 +198,8 @@ def main(argv=None):
     todo = []
     for problem in problems:
         for seed in seeds:
-            key = (problem.id, args.testsuitegenerator, json.dumps(options, sort_keys=True), args.budget, seed)
+            key = (problem.id, PROBLEM_SHA256[problem.id], args.testsuitegenerator,
+                   json.dumps(options, sort_keys=True), args.budget, seed)
             if key not in done:
                 todo.append((problem.id, seed))
     print(f"{len(problems)} problems x {len(seeds)} seeds: {len(todo)} runs to do, "

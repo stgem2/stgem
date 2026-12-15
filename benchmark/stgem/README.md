@@ -11,15 +11,16 @@ From the repository root, in the stgem virtual environment:
 
 ```shell
 # One test suite generator, all problems, 10 seeds, 300 tests per run, results appended to a JSON lines file.
-python -m benchmark.stgem.run --testsuitegenerator OGAN --budget 300 --seeds 10 --workers 8 --out benchmark/stgem/results/ogan.jsonl
+python -m benchmark.stgem.run --testsuitegenerator OGAN --budget 300 --seeds 10 --workers 8 --out
+benchmark/stgem/results/ogan.jsonl
 
 # A subset of the problems.
 python -m benchmark.stgem.run --testsuitegenerator Random --problems 'sphere*' tank_low --out results/random.jsonl
 python -m benchmark.stgem.run --testsuitegenerator OGAN --landscapes smooth deceptive --out results/ogan-smooth.jsonl
 
-# Tuning: options are deep-merged into the test suite generator's parameters. The label names the configuration in reports.
-python -m benchmark.stgem.run --testsuitegenerator OGAN --label ogan-de150 \
-    --options '{"model_parameters": {"train_settings": {"discriminator_epochs": 150}}}' --out results/de150.jsonl
+# Tuning: options are deep-merged into the test suite generator's parameters. The label names the configuration in
+reports. python -m benchmark.stgem.run --testsuitegenerator OGAN --label ogan-de150 \     --options
+'{"model_parameters": {"train_settings": {"discriminator_epochs": 150}}}' --out results/de150.jsonl
 ```
 
 Each test suite generator is a module of [testsuitegenerators/](testsuitegenerators), one per test suite generator;
@@ -64,10 +65,12 @@ python -m benchmark.stgem.run --testsuitegenerator ExploreExploit --label wogan-
 ```
 
 A run stops at the first falsifying test (robustness <= 0, stgem's convention) or when the budget is used. Runs
-execute in parallel processes, with one torch thread each. A run is identified by its problem, test suite generator,
-options, budget and seed. Runs already in the output file are skipped, so an interrupted benchmark continues where
-it stopped. `--history` also stores the robustness of every test, for anytime-performance curves. The harness
-refuses to run when the `CICD` environment variable is set, because stgem then uses faster, different parameters.
+execute in parallel processes, with one torch thread each. A run is identified by its problem, the hash of the
+problem's file (`problem_sha256`), test suite generator, options, budget and seed. Runs already in the output file
+are skipped, so an interrupted benchmark continues where it stopped, and after a change to a problem file only the
+problems of that file run again. `--history` also stores the robustness of every test, for anytime-performance
+curves. The harness refuses to run when the `CICD` environment variable is set, because stgem then uses faster,
+different parameters.
 
 Same seed, same machine, same result: the runs are deterministic. Results differ slightly between machines (torch
 numerics), so compare runs made on the same machine.
@@ -92,19 +95,21 @@ for the 50 original problems.
 ## Calibration
 
 ```shell
-python -m benchmark.stgem.calibrate --samples 50000 [--problems ...]
+python -m benchmark.stgem.calibrate --samples 50000 [--problems ...] [--stale]
 ```
 
-This samples each problem uniformly at random and updates [calibration.json](../falsipy/calibration.json). Run it
-after adding or changing a problem. It also records how informative the robustness is: its quantiles and its number
-of distinct values over the samples.
+This samples each problem uniformly at random and updates [calibration.json](../falsipy/calibration.json), with the
+hash of each problem's file. Run it after adding or changing a problem: `--stale` selects the problems whose
+calibration is missing or was made with another version of their file. It also records how informative the
+robustness is: its quantiles and its number of distinct values over the samples.
 
 ## Baseline results
 
 The baselines cover the 50 original problems; the ARCH-COMP analogues have none yet. `report --compare` only
-compares the problems that both files contain. The `debounce` timer has since been fixed (it now starts at 0, so
-it stays within its declared range): its baseline runs used the old timer, so compare `debounce` only with new
-runs.
+compares the problems that both files contain. The baseline records were made before problem hashes were
+recorded and have been stamped since: with the current hash, since those problems compute exactly what they did,
+except for `debounce`. Its timer has since been fixed (it now starts at 0, so it stays within its declared range),
+so its runs carry the hash of the old `logic.py` and the report leaves them out.
 
 [results/](results) holds the baselines, made on a MacBook with an Apple M5 Pro (15 cores, 14 workers) at benchmark
 commit 977b7c8, on top of main d7d7d6d (stgem 2.1.4 with the float32 fix of PR #24 and the changes of PRs #21 and

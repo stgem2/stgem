@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from benchmark.falsipy import report
-from benchmark.falsipy.problems import PROBLEMS
+from benchmark.falsipy.problems import PROBLEM_SHA256, PROBLEMS
 from benchmark.stgem import run, testsuitegenerator
 from benchmark.stgem.sut import robustness, signal, stgem_function
 from benchmark.stgem.testsuitegenerators.explore_exploit import explore_exploit
@@ -134,6 +134,20 @@ def test_harness_and_report(tmp_path, capsys, monkeypatch):
     # Runs already in the file are skipped.
     run.main(argv)
     assert len(run.load_records(out)) == 4
+    assert {r["problem_sha256"] for r in records if r["problem"] == "tank_low"} == {PROBLEM_SHA256["tank_low"]}
+
+    # A change to a problem file reruns only the problems of that file: make
+    # the tank_low runs look as if made with an older tank.py. The old runs
+    # stay in the file, and the report uses only the new ones.
+    for r in records:
+        if r["problem"] == "tank_low":
+            r["problem_sha256"] = "000000000000"
+    out.write_text("".join(json.dumps(r) + "\n" for r in records))
+    run.main(argv)
+    records = run.load_records(out)
+    assert len(records) == 6
+    assert [(r["problem"], r["problem_sha256"]) for r in records[4:]] == [("tank_low", PROBLEM_SHA256["tank_low"])] * 2
+    assert len(report.current_runs(records)) == 4
 
     capsys.readouterr()
     report.main([str(out)])

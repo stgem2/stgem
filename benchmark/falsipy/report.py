@@ -32,6 +32,12 @@ are marked "worse" by chance alone.
 
 With --fail-on-regression the exit code is 1 if an overall test has
 p < alpha or a problem is "WORSE", so the comparison can gate a pull request.
+
+Each run records problem_sha256, the hash of the file that defines its
+problem. Only runs made with the current problem files are used: runs with
+another hash are left out, with a warning. Runs without a hash (made before
+it was recorded) are used for a problem only if it has no run with the
+current hash. --any-problem-version uses all runs.
 """
 
 import argparse
@@ -44,6 +50,39 @@ import numpy as np
 
 from benchmark.falsipy import CALIBRATION_FILE as CALIBRATION
 from benchmark.falsipy.records import load_records
+
+
+def current_runs(records, any_version=False):
+    """The records made with the current version of their problem's file (see
+    the module docstring), with a warning about the others. Records of
+    problems that no longer exist are left out."""
+    from benchmark.falsipy.problems import PROBLEM_SHA256  # pylint: disable=import-outside-toplevel
+
+    unknown = sorted({r["problem"] for r in records if r["problem"] not in PROBLEM_SHA256})
+    if unknown:
+        print(f"Warning: runs of problems that no longer exist are left out: {', '.join(unknown)}.", file=sys.stderr)
+    records = [r for r in records if r["problem"] in PROBLEM_SHA256]
+    if any_version:
+        return records
+    current = {r["problem"] for r in records if r.get("problem_sha256") == PROBLEM_SHA256[r["problem"]]}
+    kept, stale, legacy = [], defaultdict(int), defaultdict(int)
+    for r in records:
+        digest = r.get("problem_sha256")
+        if digest == PROBLEM_SHA256[r["problem"]]:
+            kept.append(r)
+        elif digest is None and r["problem"] not in current:
+            kept.append(r)
+            legacy[r["problem"]] += 1
+        else:
+            stale[r["problem"]] += 1
+    if stale:
+        print(f"Warning: {sum(stale.values())} runs were made with another version of their problem's file and "
+              f"are left out ({', '.join(f'{p}: {n}' for p, n in sorted(stale.items()))}). Rerun these problems, "
+              f"or use --any-problem-version.", file=sys.stderr)
+    if legacy:
+        print(f"Note: {sum(legacy.values())} runs of {len(legacy)} problems record no problem_sha256 (made before "
+              f"it was recorded) and are assumed to match the current problem files.", file=sys.stderr)
+    return kept
 
 
 def config_name(record: dict) -> str:
@@ -83,6 +122,7 @@ def problem_order():
 
 
 def summary(groups, markdown=False):
+    from benchmark.falsipy.problems import PROBLEM_SHA256  # pylint: disable=import-outside-toplevel
     problems = problem_order()
     configs = list(groups)
     calibration = json.loads(CALIBRATION.read_text()) if CALIBRATION.exists() else {}
@@ -90,7 +130,7 @@ def summary(groups, markdown=False):
 
     def random_reference(pid, budget):
         c = calibration.get(pid)
-        if not c:
+        if not c or c.get("problem_sha256") != PROBLEM_SHA256[pid]:  # missing or stale
             return ""
         p = c["p_falsify"] if c["hits"] else c["p_falsify_upper95"]
         value = 1 - (1 - p) ** budget
@@ -300,16 +340,21 @@ def main(argv=None):
     parser.add_argument("--alpha", type=float, default=0.05)
     parser.add_argument("--fail-on-regression", action="store_true")
     parser.add_argument("--markdown", action="store_true", help="Print Markdown tables.")
+    parser.add_argument("--any-problem-version", action="store_true",
+                        help="Use runs made with any version of the problem files, not only the current one.")
     args = parser.parse_args(argv)
 
+    def load(path):
+        return current_runs(load_records(path), args.any_problem_version)
+
     if args.compare:
-        result = compare(load_records(args.compare[0]), load_records(args.compare[1]), args.alpha, args.markdown)
+        result = compare(load(args.compare[0]), load(args.compare[1]), args.alpha, args.markdown)
         if result["regressed"] and args.fail_on_regression:
             sys.exit(1)
         return
     if not args.files:
         parser.error("Give result files to summarize, or --compare BASELINE CANDIDATE.")
-    records = [r for f in args.files for r in load_records(f)]
+    records = current_runs([r for f in args.files for r in load_records(f)], args.any_problem_version)
     summary(group(records), args.markdown)
 
 

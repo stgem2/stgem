@@ -1,6 +1,7 @@
 {
  "ackley_d4": {
   "problem": "ackley_d4",
+  "problem_sha256": "f0bbf26ef4bb",
   "landscape": "multimodal",
   "input_dimension": 4,
   "samples": 50000,
@@ -21,6 +22,7 @@
  },
  "bucket": {
   "problem": "bucket",
+  "problem_sha256": "bc0f015f454c",
   "landscape": "deceptive",
   "input_dimension": 20,
   "samples": 50000,
@@ -41,6 +43,7 @@
  },
  "car_gear1_stable": {
   "problem": "car_gear1_stable",
+  "problem_sha256": "8c35e346c727",
   "landscape": "plateau",
   "input_dimension": 12,
   "samples": 50000,
@@ -61,6 +64,7 @@
  },
  "car_gear2_stable": {
   "problem": "car_gear2_stable",
+  "problem_sha256": "8c35e346c727",
   "landscape": "plateau",
   "input_dimension": 12,
   "samples": 50000,
@@ -81,6 +85,7 @@
  },
  "car_kickdown": {
   "problem": "car_kickdown",
+  "problem_sha256": "8c35e346c727",
   "landscape": "staircase",
   "input_dimension": 12,
   "samples": 50000,
@@ -101,6 +106,7 @@
  },
  "car_kickdown_fine": {
   "problem": "car_kickdown_fine",
+  "problem_sha256": "8c35e346c727",
   "landscape": "plateau",
   "input_dimension": 62,
   "samples": 50000,
@@ -121,6 +127,7 @@
  },
  "car_rpm": {
   "problem": "car_rpm",
+  "problem_sha256": "8c35e346c727",
   "landscape": "multimodal",
   "input_dimension": 12,
   "samples": 50000,
@@ -141,6 +148,7 @@
  },
  "car_rpm_speed": {
   "problem": "car_rpm_speed",
+  "problem_sha256": "8c35e346c727",
   "landscape": "deceptive",
   "input_dimension": 12,
   "samples": 50000,
@@ -161,6 +169,7 @@
  },
  "car_rpm_speed_4s": {
   "problem": "car_rpm_speed_4s",
+  "problem_sha256": "8c35e346c727",
   "landscape": "deceptive",
   "input_dimension": 12,
   "samples": 50000,
@@ -181,6 +190,7 @@
  },
  "car_rpm_speed_8s": {
   "problem": "car_rpm_speed_8s",
+  "problem_sha256": "8c35e346c727",
   "landscape": "deceptive",
   "input_dimension": 12,
   "samples": 50000,
@@ -201,6 +211,7 @@
  },
  "car_rpm_speed_abc": {
   "problem": "car_rpm_speed_abc",
+  "problem_sha256": "8c35e346c727",
   "landscape": "deceptive",
   "input_dimension": 12,
   "samples": 50000,
@@ -221,6 +232,7 @@
  },
  "car_speed": {
   "problem": "car_speed",
+  "problem_sha256": "8c35e346c727",
   "landscape": "smooth",
   "input_dimension": 12,
   "samples": 50000,
@@ -241,6 +253,7 @@
  },
  "car_speed_fine": {
   "problem": "car_speed_fine",
+  "problem_sha256": "8c35e346c727",
   "landscape": "smooth",
   "input_dimension": 62,
   "samples": 50000,
@@ -261,6 +274,7 @@
  },
  "condenser_band": {
   "problem": "condenser_band",
+  "problem_sha256": "f1f3dfe73082",
   "landscape": "smooth",
   "input_dimension": 20,
   "samples": 50000,
@@ -281,6 +295,7 @@
  },
  "condenser_band_narrow": {
   "problem": "condenser_band_narrow",
+  "problem_sha256": "f1f3dfe73082",
   "landscape": "smooth",
   "input_dimension": 20,
   "samples": 50000,
@@ -301,6 +316,7 @@
  },
  "debounce": {
   "problem": "debounce",
+  "problem_sha256": "bc0f015f454c",
   "landscape": "plateau",
   "input_dimension": 12,
   "samples": 50000,
@@ -321,6 +337,7 @@
  },
  "ellipsoid_d6": {
   "problem": "ellipsoid_d6",
+  "problem_sha256": "f6dbb53b9c69",
   "landscape": "smooth",
   "input_dimension": 6,
   "samples": 50000,
@@ -341,6 +358,7 @@
  },
  "fuel_normal": {
   "problem": "fuel_normal",
+  "problem_sha256": "c590eb92500e",
   "landscape": "smooth",
   "input_dimension": 11,
   "samples": 20000,
@@ -361,6 +379,7 @@
  },
  "fuel_rise_fall": {
   "problem": "fuel_rise_fall",
+  "problem_sha256": "c590eb92500e",
   "landscape": "multimodal",
   "input_dimension": 11,
   "samples": 20000,
@@ -381,6 +400,7 @@
  },
  "gated_d5": {
   "problem": "gated_d5",
+  "problem_sha256": "8591c87a80ab",
   "landscape": "plateau",
   "input_dimension": 5,
   "samples": 50000,
@@ -401,6 +421,7 @@
  },
  "gcas_ground": {
   "problem": "gcas_ground",
+  "problem_sha256": "3f23af48d5e8",
   "landscape": "smooth",
   "input_dimension": 3,
   "samples": 50000,
@@ -421,6 +442,7 @@
  },
  "himmelblau_d2": {
   "problem": "himmelblau_d2",
+  "problem_sha256": "f0bbf26ef4bb",
   "landscape": "multimodal",
   "input_dimension": 2,
   "samples": 50000,
@@ -441,6 +463,7 @@
  },
  "hole_d3": {
   "problem": "hole_d3",
+  "problem_sha256": "8591c87a80ab",
   "landscape": "plateau",
   "input_dimension": 3,
   "samples": 50000,
@@ -461,6 +484,7 @@
  },
  "linear_d30": {
   "problem": "linear_d30",
+  "problem_sha256": "f6dbb53b9c69",
   "landscape": "smooth",
   "input_dimension": 30,
   "samples": 50000,
@@ -481,6 +505,7 @@
  },
  "linear_d8": {
   "problem": "linear_d8",
+  "problem_sha256": "f6dbb53b9c69",
   "landscape": "smooth",
   "input_dimension": 8,
   "samples": 50000,
@@ -501,6 +526,7 @@
  },
  "lock_d6": {
   "problem": "lock_d6",
+  "problem_sha256": "8591c87a80ab",
   "landscape": "staircase",
   "input_dimension": 6,
   "samples": 50000,
@@ -521,6 +547,7 @@
  },
  "maglev_overshoot": {
   "problem": "maglev_overshoot",
+  "problem_sha256": "7d3f0abf80c4",
   "landscape": "smooth",
   "input_dimension": 8,
   "samples": 20000,
@@ -541,6 +568,7 @@
  },
  "maglev_settle": {
   "problem": "maglev_settle",
+  "problem_sha256": "7d3f0abf80c4",
   "landscape": "multimodal",
   "input_dimension": 8,
   "samples": 20000,
@@ -561,6 +589,7 @@
  },
  "motor_overshoot": {
   "problem": "motor_overshoot",
+  "problem_sha256": "2116a956ccef",
   "landscape": "smooth",
   "input_dimension": 10,
   "samples": 50000,
@@ -581,6 +610,7 @@
  },
  "motor_reverse": {
   "problem": "motor_reverse",
+  "problem_sha256": "2116a956ccef",
   "landscape": "smooth",
   "input_dimension": 10,
   "samples": 50000,
@@ -601,6 +631,7 @@
  },
  "motor_settle": {
   "problem": "motor_settle",
+  "problem_sha256": "2116a956ccef",
   "landscape": "multimodal",
   "input_dimension": 10,
   "samples": 50000,
@@ -621,6 +652,7 @@
  },
  "needle_d4": {
   "problem": "needle_d4",
+  "problem_sha256": "8591c87a80ab",
   "landscape": "plateau",
   "input_dimension": 4,
   "samples": 50000,
@@ -641,6 +673,7 @@
  },
  "pendulum_half": {
   "problem": "pendulum_half",
+  "problem_sha256": "0f8c3e935376",
   "landscape": "multimodal",
   "input_dimension": 20,
   "samples": 50000,
@@ -661,6 +694,7 @@
  },
  "pendulum_swing_up": {
   "problem": "pendulum_swing_up",
+  "problem_sha256": "0f8c3e935376",
   "landscape": "multimodal",
   "input_dimension": 20,
   "samples": 50000,
@@ -681,6 +715,7 @@
  },
  "platoon_close_up": {
   "problem": "platoon_close_up",
+  "problem_sha256": "38a4f1164a3f",
   "landscape": "smooth",
   "input_dimension": 20,
   "samples": 20000,
@@ -701,6 +736,7 @@
  },
  "platoon_collision": {
   "problem": "platoon_collision",
+  "problem_sha256": "38a4f1164a3f",
   "landscape": "smooth",
   "input_dimension": 20,
   "samples": 20000,
@@ -721,6 +757,7 @@
  },
  "platoon_follow": {
   "problem": "platoon_follow",
+  "problem_sha256": "38a4f1164a3f",
   "landscape": "multimodal",
   "input_dimension": 20,
   "samples": 20000,
@@ -741,6 +778,7 @@
  },
  "platoon_gap": {
   "problem": "platoon_gap",
+  "problem_sha256": "38a4f1164a3f",
   "landscape": "smooth",
   "input_dimension": 20,
   "samples": 20000,
@@ -761,6 +799,7 @@
  },
  "platoon_lead_or_tail": {
   "problem": "platoon_lead_or_tail",
+  "problem_sha256": "38a4f1164a3f",
   "landscape": "multimodal",
   "input_dimension": 20,
   "samples": 20000,
@@ -781,6 +820,7 @@
  },
  "platoon_settle": {
   "problem": "platoon_settle",
+  "problem_sha256": "38a4f1164a3f",
   "landscape": "multimodal",
   "input_dimension": 20,
   "samples": 20000,
@@ -801,6 +841,7 @@
  },
  "pulse_counter": {
   "problem": "pulse_counter",
+  "problem_sha256": "bc0f015f454c",
   "landscape": "staircase",
   "input_dimension": 12,
   "samples": 50000,
@@ -821,6 +862,7 @@
  },
  "rastrigin_d2": {
   "problem": "rastrigin_d2",
+  "problem_sha256": "f0bbf26ef4bb",
   "landscape": "multimodal",
   "input_dimension": 2,
   "samples": 50000,
@@ -841,6 +883,7 @@
  },
  "rastrigin_d6": {
   "problem": "rastrigin_d6",
+  "problem_sha256": "f0bbf26ef4bb",
   "landscape": "multimodal",
   "input_dimension": 6,
   "samples": 50000,
@@ -861,6 +904,7 @@
  },
  "room_cold": {
   "problem": "room_cold",
+  "problem_sha256": "278fdcf596ea",
   "landscape": "smooth",
   "input_dimension": 12,
   "samples": 50000,
@@ -881,6 +925,7 @@
  },
  "room_heater_on": {
   "problem": "room_heater_on",
+  "problem_sha256": "278fdcf596ea",
   "landscape": "plateau",
   "input_dimension": 12,
   "samples": 50000,
@@ -901,6 +946,7 @@
  },
  "room_overshoot": {
   "problem": "room_overshoot",
+  "problem_sha256": "278fdcf596ea",
   "landscape": "deceptive",
   "input_dimension": 12,
   "samples": 50000,
@@ -921,6 +967,7 @@
  },
  "rosenbrock_d2": {
   "problem": "rosenbrock_d2",
+  "problem_sha256": "f6dbb53b9c69",
   "landscape": "smooth",
   "input_dimension": 2,
   "samples": 50000,
@@ -941,6 +988,7 @@
  },
  "rosenbrock_d4": {
   "problem": "rosenbrock_d4",
+  "problem_sha256": "f6dbb53b9c69",
   "landscape": "smooth",
   "input_dimension": 4,
   "samples": 50000,
@@ -961,6 +1009,7 @@
  },
  "schwefel_d3": {
   "problem": "schwefel_d3",
+  "problem_sha256": "f0bbf26ef4bb",
   "landscape": "multimodal",
   "input_dimension": 3,
   "samples": 50000,
@@ -981,6 +1030,7 @@
  },
  "sequence_lock": {
   "problem": "sequence_lock",
+  "problem_sha256": "bc0f015f454c",
   "landscape": "staircase",
   "input_dimension": 15,
   "samples": 50000,
@@ -1001,6 +1051,7 @@
  },
  "sines_d3": {
   "problem": "sines_d3",
+  "problem_sha256": "f0bbf26ef4bb",
   "landscape": "multimodal",
   "input_dimension": 3,
   "samples": 50000,
@@ -1021,6 +1072,7 @@
  },
  "slope_d4": {
   "problem": "slope_d4",
+  "problem_sha256": "96504f12bbde",
   "landscape": "deceptive",
   "input_dimension": 4,
   "samples": 50000,
@@ -1041,6 +1093,7 @@
  },
  "sphere_d10": {
   "problem": "sphere_d10",
+  "problem_sha256": "f6dbb53b9c69",
   "landscape": "smooth",
   "input_dimension": 10,
   "samples": 50000,
@@ -1061,6 +1114,7 @@
  },
  "sphere_d2": {
   "problem": "sphere_d2",
+  "problem_sha256": "f6dbb53b9c69",
   "landscape": "smooth",
   "input_dimension": 2,
   "samples": 50000,
@@ -1081,6 +1135,7 @@
  },
  "sphere_d20": {
   "problem": "sphere_d20",
+  "problem_sha256": "f6dbb53b9c69",
   "landscape": "smooth",
   "input_dimension": 20,
   "samples": 50000,
@@ -1101,6 +1156,7 @@
  },
  "sphere_d5": {
   "problem": "sphere_d5",
+  "problem_sha256": "f6dbb53b9c69",
   "landscape": "smooth",
   "input_dimension": 5,
   "samples": 50000,
@@ -1121,6 +1177,7 @@
  },
  "spring_amplitude": {
   "problem": "spring_amplitude",
+  "problem_sha256": "0f8c3e935376",
   "landscape": "smooth",
   "input_dimension": 20,
   "samples": 50000,
@@ -1141,6 +1198,7 @@
  },
  "spring_decay": {
   "problem": "spring_decay",
+  "problem_sha256": "0f8c3e935376",
   "landscape": "smooth",
   "input_dimension": 20,
   "samples": 50000,
@@ -1161,6 +1219,7 @@
  },
  "spring_energy_late": {
   "problem": "spring_energy_late",
+  "problem_sha256": "0f8c3e935376",
   "landscape": "smooth",
   "input_dimension": 20,
   "samples": 50000,
@@ -1181,6 +1240,7 @@
  },
  "staircase_d3": {
   "problem": "staircase_d3",
+  "problem_sha256": "8591c87a80ab",
   "landscape": "staircase",
   "input_dimension": 3,
   "samples": 50000,
@@ -1201,6 +1261,7 @@
  },
  "styblinski_tang_d4": {
   "problem": "styblinski_tang_d4",
+  "problem_sha256": "f0bbf26ef4bb",
   "landscape": "multimodal",
   "input_dimension": 4,
   "samples": 50000,
@@ -1221,6 +1282,7 @@
  },
  "tank_band": {
   "problem": "tank_band",
+  "problem_sha256": "1ad7d35121ae",
   "landscape": "smooth",
   "input_dimension": 12,
   "samples": 50000,
@@ -1241,6 +1303,7 @@
  },
  "tank_low": {
   "problem": "tank_low",
+  "problem_sha256": "1ad7d35121ae",
   "landscape": "smooth",
   "input_dimension": 12,
   "samples": 50000,
@@ -1261,6 +1324,7 @@
  },
  "tank_overflow": {
   "problem": "tank_overflow",
+  "problem_sha256": "1ad7d35121ae",
   "landscape": "smooth",
   "input_dimension": 12,
   "samples": 50000,
@@ -1281,6 +1345,7 @@
  },
  "tank_recover": {
   "problem": "tank_recover",
+  "problem_sha256": "1ad7d35121ae",
   "landscape": "smooth",
   "input_dimension": 12,
   "samples": 50000,
@@ -1301,6 +1366,7 @@
  },
  "three_needles_d4": {
   "problem": "three_needles_d4",
+  "problem_sha256": "96504f12bbde",
   "landscape": "plateau",
   "input_dimension": 4,
   "samples": 50000,
@@ -1321,6 +1387,7 @@
  },
  "trap_d2": {
   "problem": "trap_d2",
+  "problem_sha256": "96504f12bbde",
   "landscape": "deceptive",
   "input_dimension": 2,
   "samples": 50000,
@@ -1341,6 +1408,7 @@
  },
  "trap_d5": {
   "problem": "trap_d5",
+  "problem_sha256": "96504f12bbde",
   "landscape": "deceptive",
   "input_dimension": 5,
   "samples": 50000,
@@ -1361,6 +1429,7 @@
  },
  "turbine_overspeed": {
   "problem": "turbine_overspeed",
+  "problem_sha256": "d3908bcffa9e",
   "landscape": "smooth",
   "input_dimension": 64,
   "samples": 20000,
@@ -1381,6 +1450,7 @@
  },
  "turbine_pitch": {
   "problem": "turbine_pitch",
+  "problem_sha256": "d3908bcffa9e",
   "landscape": "smooth",
   "input_dimension": 64,
   "samples": 20000,
@@ -1401,6 +1471,7 @@
  },
  "turbine_torque": {
   "problem": "turbine_torque",
+  "problem_sha256": "d3908bcffa9e",
   "landscape": "smooth",
   "input_dimension": 64,
   "samples": 20000,
@@ -1421,6 +1492,7 @@
  },
  "turbine_tracking": {
   "problem": "turbine_tracking",
+  "problem_sha256": "d3908bcffa9e",
   "landscape": "multimodal",
   "input_dimension": 64,
   "samples": 20000,
@@ -1441,6 +1513,7 @@
  },
  "two_balls_d3": {
   "problem": "two_balls_d3",
+  "problem_sha256": "96504f12bbde",
   "landscape": "smooth",
   "input_dimension": 3,
   "samples": 50000,
@@ -1461,6 +1534,7 @@
  },
  "wave_d1": {
   "problem": "wave_d1",
+  "problem_sha256": "f0bbf26ef4bb",
   "landscape": "multimodal",
   "input_dimension": 1,
   "samples": 50000,

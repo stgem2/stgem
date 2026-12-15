@@ -6,7 +6,7 @@ Random search with a budget of B tests then succeeds with probability
 1 - (1 - p)^B. The script also records how informative the robustness is:
 the spread of the scaled robustness over the random samples.
 
-usage: python -m benchmark.stgem.calibrate [--samples 20000] [--workers 8] [--problems ID ...]
+usage: python -m benchmark.stgem.calibrate [--samples 20000] [--workers 8] [--problems ID ...] [--stale]
            [--out benchmark/falsipy/calibration.json]
 """
 
@@ -27,7 +27,7 @@ def _calibrate_one(problem_id, samples, seed):
     os.environ.setdefault("OMP_NUM_THREADS", "1")
     from stgem.monitor.stl import as_robustness_monitor  # pylint: disable=import-outside-toplevel
     from stgem.sut import as_SystemUnderTest  # pylint: disable=import-outside-toplevel
-    from benchmark.falsipy.problems import PROBLEMS  # pylint: disable=import-outside-toplevel
+    from benchmark.falsipy.problems import PROBLEM_SHA256, PROBLEMS  # pylint: disable=import-outside-toplevel
     from benchmark.stgem.sut import stgem_function  # pylint: disable=import-outside-toplevel
 
     problem = PROBLEMS[problem_id]
@@ -53,6 +53,7 @@ def _calibrate_one(problem_id, samples, seed):
     p_upper = 3 / samples if hits == 0 else None
     result = {
         "problem": problem_id,
+        "problem_sha256": PROBLEM_SHA256[problem_id],
         "landscape": problem.landscape,
         "input_dimension": input_fv.dimension,
         "samples": samples,
@@ -73,7 +74,7 @@ def _calibrate_one(problem_id, samples, seed):
 
 
 def main(argv=None):
-    from benchmark.falsipy.problems import select  # pylint: disable=import-outside-toplevel
+    from benchmark.falsipy.problems import PROBLEM_SHA256, select  # pylint: disable=import-outside-toplevel
 
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--samples", type=int, default=20000)
@@ -84,9 +85,19 @@ def main(argv=None):
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT,
                         help="JSON file; existing entries for other problems are kept.")
     parser.add_argument("--no-save", action="store_true", help="Only print the table.")
+    parser.add_argument("--stale", action="store_true",
+                        help="Only problems whose calibration is missing or was made with another version of "
+                             "their problem file (see problem_sha256).")
     args = parser.parse_args(argv)
 
     problems = select(args.problems, tags=args.tags)
+    if args.stale:
+        calibration = json.loads(args.out.read_text()) if args.out.exists() else {}
+        problems = [p for p in problems
+                    if calibration.get(p.id, {}).get("problem_sha256") != PROBLEM_SHA256[p.id]]
+        print(f"{len(problems)} problems with a missing or stale calibration.")
+        if not problems:
+            return
     results = {}
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         futures = {pool.submit(_calibrate_one, p.id, args.samples, args.seed): p.id for p in problems}

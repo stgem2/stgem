@@ -111,10 +111,24 @@ A result file has one JSON object per line, one per run. The report uses these f
   options, followed by the budget; each run of a configuration on a problem is one sample (one seed);
 - `falsified` (true, false, or null after an error), `tests_to_falsify` (1-based index of the first falsifying test,
   null if not falsified) and `error` (null, or a message);
+- `problem_sha256`, the hash of the file that defines the problem (`PROBLEM_SHA256[id]` in `falsipy.problems`);
 - optionally `factory_sha256`, a hash of the code that built the test suite generator: the report warns when the runs
   of one configuration have different hashes.
 
 The stgem harness writes more fields (see [the stgem README](../stgem/README.md)).
+
+### Problem versions
+
+Each problem file has a hash: the first 12 hex digits of the SHA-256 of the file, with line endings normalized. All
+problems of a file share it, and a change to the file changes the hash of those problems only. A run records the
+hash of its problem, and so does the calibration. Results with the same hash are for the same problem, so after a
+change to one problem file only the problems of that file need new runs and a new calibration. Changes to
+`problem.py` are not covered: they change how problems are described, not what they compute.
+
+The report uses only the runs made with the current problem files and leaves out the others, with a warning. Runs
+with no hash (made before it was recorded) are used for a problem only while it has no run with the current hash.
+`--any-problem-version` uses all runs. PROBLEMS.md and the report show no difficulty for a problem whose calibration
+was made with another version of its file.
 
 ## Reports
 
@@ -165,5 +179,7 @@ rerun the best ones with 30. `--seeds 30` on an existing file only runs the miss
    default parametrization) and the landscape. For an integer output, use
    a threshold halfway between integers (`count < 4.5`). Otherwise reaching the threshold exactly gives robustness
    0, and the counterexample test requires a strictly negative robustness.
-3. Run `pytest tests/synthetic_benchmark` and `python -m benchmark.stgem.calibrate --problems <id>`, then update
-   PROBLEMS.md (`python -m benchmark.falsipy.problems_table > benchmark/falsipy/PROBLEMS.md`).
+3. Run `python -m benchmark.stgem.calibrate --stale`, which calibrates the problems of every new or changed
+   problem file, and `pytest tests/synthetic_benchmark`, then update PROBLEMS.md
+   (`python -m benchmark.falsipy.problems_table > benchmark/falsipy/PROBLEMS.md`). The same applies after changing
+   a problem: existing results for the problems of that file no longer count, and new runs are needed.
