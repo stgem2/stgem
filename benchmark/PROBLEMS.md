@@ -56,3 +56,47 @@ p = fraction of uniformly random inputs that falsify the requirement; rnd@N = pr
 | sequence_lock | staircase | 15 | `always[0,15] stage < 3.5` | 5.4e-04 | 0.15 | 0.56 | Visit four levels in order. The robustness counts the stages reached so far. |
 | debounce | plateau | 12 | `always[0,12] timer < 3.5` | 1.2e-03 | 0.29 | 0.82 | Keep u above 0.9 for 3.5 s: the timer is 0 unless u is already high. |
 | bucket | deceptive | 20 | `always[0,20] level < 8` | 7.2e-04 | 0.19 | 0.66 | Fill the bucket: high inputs fill it, but any input below 0.1 empties it. |
+
+## Systems
+
+The input space of each system: input names and ranges, for signals over the horizon (ARCH-COMP instance 1), and the default parametrization of the signal inputs that the benchmark uses (instance 2). Signals are sampled every `dt`.
+
+| system | horizon | dt | inputs | outputs | problems |
+|---|---|---|---|---|---|
+| sphere_d2 | static |  | `x1` in [-5, 5]<br>`x2` in [-5, 5] | `dist` in [0, 15] | sphere_d2 |
+| sphere_d5 | static |  | `x` in [-5, 5]^5 | `dist` in [0, 23] | sphere_d5 |
+| sphere_d10 | static |  | `x` in [-5, 5]^10 | `dist` in [0, 32] | sphere_d10 |
+| sphere_d20 | static |  | `x` in [-5, 5]^20 | `dist` in [0, 45] | sphere_d20 |
+| ellipsoid_d6 | static |  | `x` in [-1, 1]^6 | `dist` in [0, 80] | ellipsoid_d6 |
+| rosenbrock_d2 | static |  | `x1` in [-2, 2]<br>`x2` in [-1, 3] | `y` in [0, 2600] | rosenbrock_d2 |
+| rosenbrock_d4 | static |  | `x` in [-2, 2]^4 | `y` in [0, 11000] | rosenbrock_d4 |
+| linear_d8 | static |  | `x` in [0, 1]^8 | `load` in [0, 8] | linear_d8 |
+| linear_d30 | static |  | `x` in [0, 1]^30 | `load` in [-15, 15] | linear_d30 |
+| sines_d3 | static |  | `x1` in [0, 6.28319]<br>`x2` in [0, 6.28319]<br>`x3` in [0, 6.28319] | `result` in [-10, 610] | sines_d3 |
+| wave_d1 | static |  | `x` in [0, 10] | `y` in [0, 2.5] | wave_d1 |
+| rastrigin_d2 | static |  | `x1` in [-5.12, 5.12]<br>`x2` in [-5.12, 5.12] | `y` in [0, 120] | rastrigin_d2 |
+| rastrigin_d6 | static |  | `x` in [-5.12, 5.12]^6 | `y` in [0, 500] | rastrigin_d6 |
+| ackley_d4 | static |  | `x` in [-5, 5]^4 | `y` in [0, 20] | ackley_d4 |
+| himmelblau_d2 | static |  | `x1` in [-5, 5]<br>`x2` in [-5, 5] | `y` in [0, 1000] | himmelblau_d2 |
+| styblinski_tang_d4 | static |  | `x` in [-5, 5]^4 | `y` in [-160, 1000] | styblinski_tang_d4 |
+| schwefel_d3 | static |  | `x` in [-500, 500]^3 | `y` in [0, 2600] | schwefel_d3 |
+| needle_d4 | static |  | `x` in [0, 1]^4 | `y` in [0, 1] | needle_d4 |
+| hole_d3 | static |  | `x1` in [0, 1]<br>`x2` in [0, 1]<br>`x3` in [0, 1] | `y` in [-1, 1] | hole_d3 |
+| staircase_d3 | static |  | `x1` in [-1, 1]<br>`x2` in [-1, 1]<br>`x3` in [-1, 1] | `level` in [0, 25] | staircase_d3 |
+| lock_d6 | static |  | `x` in [0, 1]^6 | `wrong` in [0, 6] | lock_d6 |
+| gated_d5 | static |  | `x` in [0, 1]^5 | `y` in [0, 2] | gated_d5 |
+| trap_d2 | static |  | `x1` in [0, 1]<br>`x2` in [0, 1] | `y` in [-0.5, 2] | trap_d2 |
+| trap_d5 | static |  | `x` in [0, 1]^5 | `y` in [-0.5, 1.5] | trap_d5 |
+| slope_d4 | static |  | `x` in [0, 1]^4 | `y` in [-1.5, 1.5] | slope_d4 |
+| two_balls_d3 | static |  | `x1` in [-1, 1]<br>`x2` in [-1, 1]<br>`x3` in [-1, 1] | `a` in [0, 4], `b` in [0, 4] | two_balls_d3 |
+| three_needles_d4 | static |  | `x` in [0, 1]^4 | `a` in [0, 1], `b` in [0, 1], `c` in [0, 1] | three_needles_d4 |
+| tank | 30 | 0.1 | `u`(t) in [0, 1.5]: piecewise constant, 6 pieces of 5 (6 values)<br>`v`(t) in [0.1, 1]: piecewise constant, 6 pieces of 5 (6 values) | `h` in [0, 50] | tank_overflow, tank_low, tank_recover, tank_band |
+| spring | 20 | 0.05 | `f`(t) in [-1, 1]: piecewise constant, 20 pieces of 1 (20 values) | `x` in [-6, 6], `E` in [0, 50] | spring_amplitude, spring_energy_late, spring_decay |
+| pendulum | 20 | 0.05 | `tau`(t) in [-0.4, 0.4]: piecewise constant, 20 pieces of 1 (20 values) | `height` in [-1, 1] | pendulum_half, pendulum_swing_up |
+| car | 30 | 0.1 | `throttle`(t) in [0, 100]: piecewise constant, 6 pieces of 5 (6 values)<br>`brake`(t) in [0, 325]: piecewise constant, 6 pieces of 5 (6 values) | `speed` in [0, 200], `rpm` in [0, 6500], `gear` in [1, 4] | car_speed, car_rpm, car_rpm_speed, car_kickdown |
+| room | 60 | 0.5 | `t_out`(t) in [-25, 15]: piecewise constant, 6 pieces of 10 (6 values)<br>`window`(t) in [0, 1]: piecewise constant, 6 pieces of 10 (6 values) | `T` in [0, 40], `heater` in [0, 1] | room_cold, room_overshoot, room_heater_on |
+| motor | 10 | 0.05 | `r`(t) in [0, 100]: piecewise constant, 5 pieces of 2 (5 values)<br>`load`(t) in [0, 0.05]: piecewise constant, 5 pieces of 2 (5 values) | `w` in [-50, 150], `V` in [-12, 12] | motor_overshoot, motor_reverse, motor_settle |
+| pulse_counter | 12 | 0.1 | `u`(t) in [0, 1]: piecewise constant, 12 pieces of 1 (12 values) | `count` in [0, 12] | pulse_counter |
+| sequence_lock | 15 | 0.1 | `u`(t) in [0, 10]: piecewise constant, 15 pieces of 1 (15 values) | `stage` in [0, 4] | sequence_lock |
+| debounce | 12 | 0.1 | `u`(t) in [0, 1]: piecewise constant, 12 pieces of 1 (12 values) | `timer` in [0, 12] | debounce |
+| bucket | 20 | 0.1 | `u`(t) in [0, 1]: piecewise constant, 20 pieces of 1 (20 values) | `level` in [0, 20] | bucket |

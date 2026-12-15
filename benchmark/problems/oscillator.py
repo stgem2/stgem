@@ -16,13 +16,10 @@ import math
 
 import numpy as np
 
-from stgem.features import FeatureVector, PiecewiseConstantSignal, Signal
-
-from benchmark.problem import Problem, signal
+from benchmark.problem import Output, PiecewiseConstant, Problem, SignalInput, System
 
 DT = 0.05
-F = PiecewiseConstantSignal(piece_durations=[1] * 20, sampling_period=DT, min_value=-1, max_value=1)
-TAU = PiecewiseConstantSignal(piece_durations=[1] * 20, sampling_period=DT, min_value=-0.4, max_value=0.4)
+HORIZON = 20
 
 OMEGA = 2 * math.pi / 4
 ZETA = 0.05
@@ -53,21 +50,25 @@ def _pendulum(x, tau):
     return np.array([x[1], -math.sin(x[0]) - 0.1 * x[1] + tau])
 
 
-def spring(f: F) -> FeatureVector(features=[Signal("x", min_value=-6, max_value=6),
-                                            Signal("E", min_value=0, max_value=50)]):
+def spring(f):
     """Position x and energy E = (v^2 + w^2 x^2) / 2 of the mass."""
-    t, f_values = signal(F, f)
-    states = _rk4(_spring, [0.0, 0.0], f_values, substeps=2)
+    states = _rk4(_spring, [0.0, 0.0], f, substeps=2)
     x, v = states[:, 0], states[:, 1]
     energy = 0.5 * (v ** 2 + OMEGA ** 2 * x ** 2)
-    return [[t, x], [t, energy]]
+    return {"x": x, "E": energy}
 
 
-def pendulum(tau: TAU) -> FeatureVector(features=[Signal("height", min_value=-1, max_value=1)]):
+def pendulum(tau):
     """Height of the bob, -cos(theta); it starts hanging at rest."""
-    t, tau_values = signal(TAU, tau)
-    states = _rk4(_pendulum, [0.0, 0.0], tau_values, substeps=2)
-    return [[t, -np.cos(states[:, 0])]]
+    states = _rk4(_pendulum, [0.0, 0.0], tau, substeps=2)
+    return {"height": -np.cos(states[:, 0])}
+
+
+SPRING = System("spring", spring, [SignalInput("f", -1, 1)], [Output("x", -6, 6), Output("E", 0, 50)],
+                horizon=HORIZON, sampling_period=DT, parametrization={"f": PiecewiseConstant.uniform(20, HORIZON)})
+PENDULUM = System("pendulum", pendulum, [SignalInput("tau", -0.4, 0.4)], [Output("height", -1, 1)],
+                  horizon=HORIZON, sampling_period=DT,
+                  parametrization={"tau": PiecewiseConstant.uniform(20, HORIZON)})
 
 
 # Bang-bang force in step with the 4 s period: +1 for 2 s, -1 for 2 s.
@@ -76,21 +77,21 @@ RESONANT = [1, 1, -1, -1] * 5
 PUMP = [-0.4, -0.4, 0.4, 0.4, 0.4, -0.4, -0.4, -0.4, -0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4]
 
 PROBLEMS = [
-    Problem("spring_amplitude", spring, "always[0,20] |x| < 2.2",
+    Problem("spring_amplitude", SPRING, "always[0,20] |x| < 2.2",
             counterexample={"f": RESONANT}, landscape="smooth",
             description="Resonance: the force must alternate every 2 s to build up the amplitude."),
-    Problem("spring_energy_late", spring, "always[15,20] E < 6",
+    Problem("spring_energy_late", SPRING, "always[15,20] E < 6",
             counterexample={"f": RESONANT}, landscape="smooth",
             description="Build up energy and still have it at the end."),
-    Problem("spring_decay", spring, "always[0,14] ((always[0,6] |f| < 0.1) -> eventually[0,6] E < 2)",
+    Problem("spring_decay", SPRING, "always[0,14] ((always[0,6] |f| < 0.1) -> eventually[0,6] E < 2)",
             counterexample={"f": RESONANT[:12] + [0] * 8}, landscape="smooth",
             description="After 6 s without force the energy must have decayed. Falsifying needs both a "
                         "large energy and a force near 0 for 6 pieces in a row, which random search never "
                         "produces."),
-    Problem("pendulum_half", pendulum, "always[0,20] height < 0.5",
+    Problem("pendulum_half", PENDULUM, "always[0,20] height < 0.5",
             counterexample={"tau": PUMP}, landscape="multimodal",
             description="Swing the pendulum above 60 degrees from the bottom."),
-    Problem("pendulum_swing_up", pendulum, "always[0,20] height < 0.95",
+    Problem("pendulum_swing_up", PENDULUM, "always[0,20] height < 0.95",
             counterexample={"tau": PUMP}, landscape="multimodal",
             description="Swing the pendulum up to (almost) upright by pumping energy in step with the swing."),
 ]

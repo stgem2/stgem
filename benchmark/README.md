@@ -6,9 +6,28 @@ does not make falsification worse, and to develop and tune test suite generators
 
 ## Problems
 
-A problem is a Python function, the system under test (SUT), and an STL requirement on its inputs and outputs. The
-problem files in [problems/](problems) contain only the SUTs and the requirements: nothing in them runs a
-falsification. Several problems share the same SUT with different requirements.
+A problem is a system under test (SUT) and an STL requirement on its inputs and outputs. The problems are
+described in plain Python, without reference to stgem or any other tool ([problem.py](problem.py)), in three parts:
+
+- **The system** (`System`): a Python function and its declared inputs and outputs. An input is a `Parameter`, a
+  constant chosen once per test (a number or a vector, each value in a range), or a `SignalInput`, a function of time
+  over the system's horizon with values in a range. Each `Output` has bounds that it never exceeds. This is the
+  input space of an ARCH-COMP *instance 1* problem: ranges only, no parametrization.
+- **The parametrization** of the signal inputs (`PiecewiseConstant`, `PiecewiseLinear`): how a vector of control
+  points becomes a signal. Each system has a default parametrization, which makes the problem an *instance 2*
+  problem: every test suite generator searches the same finite input space. The benchmark uses the default unless a
+  factory chooses another one (see below).
+- **The requirement**: an STL formula over the input and output names.
+
+The function of a system takes its inputs by name: parameters as numbers (or sequences), signals as arrays of
+samples at `System.times()`, every `sampling_period` from 0 to the horizon. It returns a dictionary of outputs:
+numbers for a static system, arrays of samples for a dynamic one. `System.execute(values, parametrization)` runs
+it from control points. [stgem_sut.py](stgem_sut.py) turns a problem and a parametrization into a stgem SUT; it is
+the only part of the problem definitions that depends on stgem. `python -m benchmark.problems_table --json`
+exports all problems, with their input spaces and default parametrizations, for other tools.
+
+The problem files in [problems/](problems) contain only the systems and the requirements: nothing in them runs a
+falsification. Several problems share the same system with different requirements.
 
 Each problem also has a **counterexample**, an input that violates the requirement with a strictly negative
 robustness. It proves that the problem is falsifiable. `tests/synthetic_benchmark` checks every counterexample. The
@@ -46,7 +65,8 @@ The problems vary in three ways:
 | [motor.py](problems/motor.py) | DC motor under PI control with saturation and windup | 2 signals, 10 values |
 | [logic.py](problems/logic.py) | pulse counter, sequence lock, debounce timer, bucket | 1 signal, 12-20 values |
 
-[PROBLEMS.md](PROBLEMS.md) lists every problem with its requirement and difficulty.
+[PROBLEMS.md](PROBLEMS.md) lists every problem with its requirement and difficulty, and every system with its
+input space and default parametrization.
 
 ## Running the benchmark
 
@@ -93,6 +113,12 @@ explore-exploit suite generators accept any test generator, while the others bui
   `@generator("Name")`, which makes it available to `ExploreExploit`. The harness imports every module of the
   package, so the name works on the command line at once.
 - A factory outside this repository needs no registration: pass `--testsuitegenerator mymodule:factory`.
+- A factory may choose its own parametrization of the signal inputs, as an ARCH-COMP instance 1 entry does: it adds
+  `"parametrization"` to the keyword arguments it returns, a dictionary from signal input names (of
+  `problem.system.signal_inputs`) to `PiecewiseConstant`/`PiecewiseLinear` objects or their dictionary form, e.g.
+  `{"throttle": {"type": "piecewise_linear", "pieces": 30}}`. Inputs it does not name keep the default. The record
+  of the run then stores the `parametrization` and the resulting `input_dimension`. The counterexamples and the
+  calibration are for the default parametrization.
 
 ```shell
 # WOGAN inside the probabilistic explore-exploit suite generator.
@@ -172,11 +198,13 @@ values over the samples.
 
 ## Adding a problem
 
-1. Write the SUT as a Python function with stgem feature annotations, in an existing file of `problems/` or a new
-   one (add new files to `MODULES` in `problems/__init__.py`). A signal input arrives as its control points: call
-   `benchmark.problem.signal(feature, control_points)` to get the sampled signal. Declare output ranges that are
-   never exceeded: stgem raises an error for an output outside its range, and the ranges scale the robustness.
-2. Add a `Problem` with a unique id, the requirement, a counterexample and the landscape. For an integer output, use
+1. Write the system's function in an existing file of `problems/` or a new one (add new files to `MODULES` in
+   `problems/__init__.py`), and describe it with a `System`: its inputs with their ranges, its outputs with bounds
+   that are never exceeded (stgem raises an error for an output outside its range, and the bounds scale the
+   robustness), and for a dynamic system the horizon, the sampling period and the default parametrization of every
+   signal input. A signal input arrives as its samples at `System.times()`.
+2. Add a `Problem` with a unique id, the system, the requirement, a counterexample (control points under the
+   default parametrization) and the landscape. For an integer output, use
    a threshold halfway between integers (`count < 4.5`). Otherwise reaching the threshold exactly gives robustness
    0, and the counterexample test requires a strictly negative robustness.
 3. Run `pytest tests/synthetic_benchmark` and `python -m benchmark.calibrate --problems <id>`, then update

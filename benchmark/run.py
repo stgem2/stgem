@@ -107,6 +107,7 @@ def run_one(problem_id: str, testsuitegenerator: str, options: dict, budget: int
     from stgem.task import falsify  # pylint: disable=import-outside-toplevel
     from benchmark.testsuitegenerator import get_factory  # pylint: disable=import-outside-toplevel
     from benchmark.problems import PROBLEMS  # pylint: disable=import-outside-toplevel
+    from benchmark.stgem_sut import stgem_function  # pylint: disable=import-outside-toplevel
 
     problem = PROBLEMS[problem_id]
     record = {
@@ -121,10 +122,17 @@ def run_one(problem_id: str, testsuitegenerator: str, options: dict, budget: int
     start = time.perf_counter()
     try:
         kwargs = get_factory(testsuitegenerator)(problem, budget, **options)
+        # A factory may choose its own parametrization of the signal inputs
+        # (an ARCH-COMP instance 1 run); by default the problem's is used.
+        parametrization = kwargs.pop("parametrization", None)
+        if parametrization:
+            resolved = problem.system.resolve_parametrization(parametrization)
+            record["parametrization"] = {name: resolved[name].to_dict() for name in parametrization}
+            record["input_dimension"] = problem.system.input_dimension(parametrization)
+        sut = stgem_function(problem, parametrization)
         # falsify prints a summary of the run; keep the worker quiet.
         with contextlib.redirect_stdout(io.StringIO()):
-            _, results, _ = falsify(problem.sut, problem.requirement, limit=ExecutionCount(budget), seed=seed,
-                                    **kwargs)
+            _, results, _ = falsify(sut, problem.requirement, limit=ExecutionCount(budget), seed=seed, **kwargs)
         robustness = results["robustness"].to_numpy(dtype=float)
         falsifying = np.flatnonzero(robustness <= 0)
         record.update({

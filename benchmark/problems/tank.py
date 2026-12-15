@@ -11,13 +11,10 @@ the level to go somewhere and then stay there.
 
 import numpy as np
 
-from stgem.features import FeatureVector, PiecewiseConstantSignal, Signal
-
-from benchmark.problem import Problem, signal
+from benchmark.problem import Output, PiecewiseConstant, Problem, SignalInput, System
 
 DT = 0.1
-U = PiecewiseConstantSignal(piece_durations=[5] * 6, sampling_period=DT, min_value=0, max_value=1.5)
-V = PiecewiseConstantSignal(piece_durations=[5] * 6, sampling_period=DT, min_value=0.1, max_value=1)
+HORIZON = 30
 
 
 def simulate(u, v, h0=1.0, substeps=4):
@@ -32,23 +29,26 @@ def simulate(u, v, h0=1.0, substeps=4):
     return h
 
 
-def tank(u: U, v: V) -> FeatureVector(features=[Signal("h", min_value=0, max_value=50)]):
-    t, u_values = signal(U, u)
-    _, v_values = signal(V, v)
-    return [[t, simulate(u_values, v_values)]]
+def tank(u, v):
+    return {"h": simulate(u, v)}
+
+
+TANK = System("tank", tank, [SignalInput("u", 0, 1.5), SignalInput("v", 0.1, 1)], [Output("h", 0, 50)],
+              horizon=HORIZON, sampling_period=DT,
+              parametrization={"u": PiecewiseConstant.uniform(6, HORIZON), "v": PiecewiseConstant.uniform(6, HORIZON)})
 
 
 PROBLEMS = [
-    Problem("tank_overflow", tank, "always[0,30] h < 22",
+    Problem("tank_overflow", TANK, "always[0,30] h < 22",
             counterexample={"u": [1.5] * 6, "v": [0.1] * 6}, landscape="smooth",
             description="Fill the tank: needs high inflow and a closed valve most of the time."),
-    Problem("tank_low", tank, "eventually[0,30] h > 2",
+    Problem("tank_low", TANK, "eventually[0,30] h > 2",
             counterexample={"u": [0.2] * 6, "v": [1.0] * 6}, landscape="smooth",
             description="A liveness requirement: keep the level below 2 for the whole 30 s."),
-    Problem("tank_recover", tank, "always[0,25] (h > 19 -> eventually[0,5] h < 18)",
+    Problem("tank_recover", TANK, "always[0,25] (h > 19 -> eventually[0,5] h < 18)",
             counterexample={"u": [1.5] * 6, "v": [0.1] * 6}, landscape="smooth",
             description="Raise the level above 19 and keep it above 18 for 5 s."),
-    Problem("tank_band", tank, "always[10,22] eventually[0,8] (h < 3.3 or h > 3.7)",
+    Problem("tank_band", TANK, "always[10,22] eventually[0,8] (h < 3.3 or h > 3.7)",
             counterexample={"u": [1.2, 0.935, 0.935, 0.935, 0.935, 0.935], "v": [1.0] * 6},
             landscape="smooth",
             description="Hold the level between 3.3 and 3.7 for 8 s after t = 10 s: needs a balance "

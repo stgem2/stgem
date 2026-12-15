@@ -6,9 +6,11 @@ import json
 import numpy as np
 import pytest
 
-from benchmark.problem import LANDSCAPES
+from benchmark.problem import (LANDSCAPES, Parameter, PiecewiseConstant, PiecewiseLinear, SignalInput,
+                               parametrization_from_dict)
 from benchmark.problems import PROBLEMS, select
 from benchmark import testsuitegenerator, report, run
+from benchmark.stgem_sut import robustness, signal, stgem_function
 from benchmark.testsuitegenerators.explore_exploit import explore_exploit
 from stgem.monitor.stl import as_robustness_monitor
 from stgem.sut import as_SystemUnderTest
@@ -27,7 +29,7 @@ def test_counterexample_falsifies(pid):
     # must be strictly negative, so it falsifies the requirement whatever the
     # convention for robustness exactly 0.
     problem = PROBLEMS[pid]
-    assert problem.robustness(problem.counterexample) < 0
+    assert robustness(problem, problem.counterexample) < 0
 
 
 @pytest.mark.parametrize("pid", IDS)
@@ -36,7 +38,7 @@ def test_random_inputs_are_valid(pid):
     # within the declared ranges (stgem raises otherwise) and a scaled
     # robustness in [0, 1].
     problem = PROBLEMS[pid]
-    sut = as_SystemUnderTest(problem.sut)
+    sut = as_SystemUnderTest(stgem_function(problem))
     input_fv = sut.new_ifv()
     monitor = as_robustness_monitor(problem.requirement, input_fv=input_fv, scale=True)
     rng = np.random.default_rng(0)
@@ -47,6 +49,98 @@ def test_random_inputs_are_valid(pid):
         output_fv, _ = sut.execute_test_fv(input_fv)
         r = monitor(input_fv | output_fv)
         assert 0 <= r <= 1
+
+
+DYNAMIC = [pid for pid in IDS if PROBLEMS[pid].system.dynamic]
+
+
+@pytest.mark.parametrize("pid", IDS)
+def test_description(pid):
+    # The tool-independent description agrees with the stgem input features
+    # built from it, and it can be exported as JSON.
+    problem = PROBLEMS[pid]
+    ifv = as_SystemUnderTest(stgem_function(problem)).new_ifv()
+    assert list(ifv.names) == [i.name for i in problem.inputs]
+    assert ifv.dimension == problem.input_dimension
+    d = json.loads(json.dumps(problem.to_dict()))
+    assert [i["name"] for i in d["system"]["inputs"]] == [i.name for i in problem.inputs]
+    assert set(d["system"].get("parametrization", {})) == {i.name for i in problem.system.signal_inputs}
+    assert set(problem.counterexample) == {i.name for i in problem.inputs}
+
+
+@pytest.mark.parametrize("pid", DYNAMIC)
+def test_execute_matches_stgem(pid):
+    # The parametrizations sample signals exactly as stgem does, so a tool
+    # that runs System.execute sees the same outputs as stgem.
+    problem = PROBLEMS[pid]
+    system = problem.system
+    features = stgem_function(problem).__annotations__
+    for i in system.signal_inputs:
+        t, v = signal(features[i.name], problem.counterexample[i.name])
+        assert np.array_equal(t, system.times())
+        assert np.array_equal(v, system.parametrization[i.name].sample(problem.counterexample[i.name], t))
+    outputs = system.execute(problem.counterexample)
+    stgem_outputs = stgem_function(problem)(*[problem.counterexample[i.name] for i in problem.inputs])
+    for o, (_, values) in zip(system.outputs, stgem_outputs):
+        assert np.array_equal(outputs[o.name], values)
+
+
+def test_other_parametrization():
+    # Instance-1 style: the same problem with a finer, piecewise linear
+    # throttle and the default brake.
+    problem = PROBLEMS["car_speed"]
+    p = {"throttle": {"type": "piecewise_linear", "pieces": 30}}
+    assert problem.system.input_dimension(p) == 31 + 6
+    sut = as_SystemUnderTest(stgem_function(problem, p))
+    ifv = sut.new_ifv()
+    assert ifv.dimension == 37
+    for x in (np.ones(37), -np.ones(37), np.random.default_rng(1).uniform(-1, 1, 37)):
+        ifv.set_packed(x)
+        sut.execute_test_fv(ifv)
+    assert robustness(problem, {"throttle": [100] * 31, "brake": [0] * 6}, parametrization=p) < 0
+    # The default parametrization is unchanged.
+    assert problem.input_dimension == 12
+
+
+def test_parametrizations():
+    times = np.arange(0, 10.01, 0.5)
+    pc = PiecewiseConstant.uniform(5, 10)
+    assert pc.control_points == 5 and pc.duration == 10
+    # A time on a boundary belongs to the later piece; the last sample has the last value.
+    assert list(pc.sample([0, 1, 2, 3, 4], times)[[0, 3, 4, 19, 20]]) == [0, 0, 1, 4, 4]
+    pl = PiecewiseLinear.uniform(2, 10)
+    assert pl.control_points == 3
+    assert np.allclose(pl.sample([0, 10, 0], [0, 2.5, 5, 10]), [0, 5, 10, 0])
+    assert parametrization_from_dict(pl.to_dict()) == pl
+    assert parametrization_from_dict({"type": "piecewise_constant", "pieces": 5}, horizon=10) == pc
+    with pytest.raises(ValueError):
+        parametrization_from_dict({"type": "spline", "pieces": 5}, horizon=10)
+    with pytest.raises(ValueError):
+        pc.sample([0, 1], times)
+
+
+def test_bad_parametrization():
+    system = PROBLEMS["car_speed"].system
+    with pytest.raises(ValueError):  # does not last the horizon
+        system.resolve_parametrization({"throttle": PiecewiseConstant.uniform(6, 20)})
+    with pytest.raises(ValueError):  # no such signal input
+        system.resolve_parametrization({"speed": PiecewiseConstant.uniform(6, 30)})
+    assert isinstance(PROBLEMS["sphere_d5"].inputs[0], Parameter)
+    assert isinstance(system.inputs[0], SignalInput)
+
+
+def instance1_factory(problem, budget):
+    """A factory that chooses its own parametrization (used by test_harness_parametrization)."""
+    return {"exploit_generator": "Random", "parametrization": {"throttle": {"type": "piecewise_constant", "pieces": 30}}}
+
+
+def test_harness_parametrization(monkeypatch):
+    monkeypatch.delenv("CICD", raising=False)
+    record = run.run_one("car_speed", f"{__name__}:instance1_factory", {}, 10, 1)
+    assert record["error"] is None, record.get("traceback")
+    assert record["input_dimension"] == 36
+    assert record["parametrization"] == {"throttle": {"type": "piecewise_constant", "durations": [1.0] * 30}}
+    assert "parametrization" not in run.run_one("car_speed", "Random", {}, 10, 1)
 
 
 def test_select():

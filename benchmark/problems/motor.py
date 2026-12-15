@@ -13,13 +13,10 @@ w and voltage V.
 
 import numpy as np
 
-from stgem.features import FeatureVector, PiecewiseConstantSignal, Signal
-
-from benchmark.problem import Problem, signal
+from benchmark.problem import Output, PiecewiseConstant, Problem, SignalInput, System
 
 DT = 0.05
-REF = PiecewiseConstantSignal(piece_durations=[2] * 5, sampling_period=DT, min_value=0, max_value=100)
-LOAD = PiecewiseConstantSignal(piece_durations=[2] * 5, sampling_period=DT, min_value=0, max_value=0.05)
+HORIZON = 10
 
 KP, KI, V_MAX = 0.5, 2.0, 12.0
 
@@ -41,25 +38,27 @@ def simulate(ref, load, substeps=5):
     return speed, voltage
 
 
-def motor(r: REF, load: LOAD) \
-        -> FeatureVector(features=[Signal("w", min_value=-50, max_value=150),
-                                   Signal("V", min_value=-12, max_value=12)]):
-    t, ref_values = signal(REF, r)
-    _, load_values = signal(LOAD, load)
-    speed, voltage = simulate(ref_values, load_values)
-    return [[t, speed], [t, voltage]]
+def motor(r, load):
+    speed, voltage = simulate(r, load)
+    return {"w": speed, "V": voltage}
+
+
+MOTOR = System("motor", motor, [SignalInput("r", 0, 100), SignalInput("load", 0, 0.05)],
+               [Output("w", -50, 150), Output("V", -12, 12)], horizon=HORIZON, sampling_period=DT,
+               parametrization={"r": PiecewiseConstant.uniform(5, HORIZON),
+                                "load": PiecewiseConstant.uniform(5, HORIZON)})
 
 
 PROBLEMS = [
-    Problem("motor_overshoot", motor, "always[0,10] w < 108.8",
+    Problem("motor_overshoot", MOTOR, "always[0,10] w < 108.8",
             counterexample={"r": [100] * 5, "load": [0.0] * 5}, landscape="smooth",
             description="Overshoot above 108.8 rad/s: needs the largest reference and no load for most of the time."),
-    Problem("motor_reverse", motor, "always[0,10] w > -36",
+    Problem("motor_reverse", MOTOR, "always[0,10] w > -36",
             counterexample={"r": [32.1, 44.0, 88.7, 99.8, 0.1], "load": [0.01, 0.0189, 0.0256, 0.0013, 0.0121]},
             landscape="smooth",
             description="Make the motor run backwards: the integrator must wind up for long before a large "
                         "step down, which then overshoots below 0."),
-    Problem("motor_settle", motor, "always[0,7] (|r - w| > 10 -> eventually[0,3] |r - w| < 10)",
+    Problem("motor_settle", MOTOR, "always[0,7] (|r - w| > 10 -> eventually[0,3] |r - w| < 10)",
             counterexample={"r": [100.0, 86.8, 88.0, 6.0, 99.9], "load": [0.0489, 0.0129, 0.0378, 0.0497, 0.0156]},
             landscape="multimodal",
             description="Keep the tracking error above 10 rad/s for 3 s after it first exceeds 10."),

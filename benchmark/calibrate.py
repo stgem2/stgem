@@ -28,9 +28,10 @@ def _calibrate_one(problem_id, samples, seed):
     from stgem.monitor.stl import as_robustness_monitor  # pylint: disable=import-outside-toplevel
     from stgem.sut import as_SystemUnderTest  # pylint: disable=import-outside-toplevel
     from benchmark.problems import PROBLEMS  # pylint: disable=import-outside-toplevel
+    from benchmark.stgem_sut import stgem_function  # pylint: disable=import-outside-toplevel
 
     problem = PROBLEMS[problem_id]
-    sut = as_SystemUnderTest(problem.sut)
+    sut = as_SystemUnderTest(stgem_function(problem))
     input_fv = sut.new_ifv()
     monitor = as_robustness_monitor(problem.requirement, input_fv=input_fv, scale=True)
     rng = np.random.default_rng(seed)

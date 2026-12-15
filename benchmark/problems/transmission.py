@@ -18,13 +18,10 @@ speed rpm and gear (1-4).
 
 import numpy as np
 
-from stgem.features import FeatureVector, PiecewiseConstantSignal, Signal
-
-from benchmark.problem import Problem, signal
+from benchmark.problem import Output, PiecewiseConstant, Problem, SignalInput, System
 
 DT = 0.1
-THROTTLE = PiecewiseConstantSignal(piece_durations=[5] * 6, sampling_period=DT, min_value=0, max_value=100)
-BRAKE = PiecewiseConstantSignal(piece_durations=[5] * 6, sampling_period=DT, min_value=0, max_value=325)
+HORIZON = 30
 
 MASS = 1600.0
 WHEEL_RADIUS = 0.32
@@ -81,30 +78,32 @@ def simulate(throttle, brake, substeps=2):
     return speed, rpm, gears
 
 
-def car(throttle: THROTTLE, brake: BRAKE) \
-        -> FeatureVector(features=[Signal("speed", min_value=0, max_value=200),
-                                   Signal("rpm", min_value=0, max_value=6500),
-                                   Signal("gear", min_value=1, max_value=4)]):
-    t, throttle_values = signal(THROTTLE, throttle)
-    _, brake_values = signal(BRAKE, brake)
-    speed, rpm, gear = simulate(throttle_values, brake_values)
-    return [[t, speed], [t, rpm], [t, gear]]
+def car(throttle, brake):
+    speed, rpm, gear = simulate(throttle, brake)
+    return {"speed": speed, "rpm": rpm, "gear": gear}
+
+
+CAR = System("car", car, [SignalInput("throttle", 0, 100), SignalInput("brake", 0, 325)],
+             [Output("speed", 0, 200), Output("rpm", 0, 6500), Output("gear", 1, 4)],
+             horizon=HORIZON, sampling_period=DT,
+             parametrization={"throttle": PiecewiseConstant.uniform(6, HORIZON),
+                              "brake": PiecewiseConstant.uniform(6, HORIZON)})
 
 
 PROBLEMS = [
-    Problem("car_speed", car, "always[0,30] speed < 130",
+    Problem("car_speed", CAR, "always[0,30] speed < 130",
             counterexample={"throttle": [100] * 6, "brake": [0] * 6}, landscape="smooth",
             description="Reach 130 km/h: needs high throttle and no brake almost all the time."),
-    Problem("car_rpm", car, "always[0,30] rpm < 4900",
+    Problem("car_rpm", CAR, "always[0,30] rpm < 4900",
             counterexample={"throttle": [100] * 6, "brake": [0] * 6}, landscape="multimodal",
             description="Rev the engine above 4900 rpm: the gear shifts limit the engine speed, only "
                         "full throttle in 2nd gear gets there."),
-    Problem("car_rpm_speed", car, "(always[0,30] rpm < 3000) -> (always[0,20] speed < 70)",
+    Problem("car_rpm_speed", CAR, "(always[0,30] rpm < 3000) -> (always[0,20] speed < 70)",
             counterexample={"throttle": [56, 31, 63, 30, 26, 36], "brake": [55, 38, 12, 248, 111, 246]},
             landscape="deceptive",
             description="Reach 70 km/h within 20 s without ever exceeding 3000 rpm. More throttle gives "
                         "more speed but also more rpm; the falsifying inputs are a thin set."),
-    Problem("car_kickdown", car,
+    Problem("car_kickdown", CAR,
             "always[0,27] ((gear < 3.5 and eventually[0,0.2] gear > 3.5) -> always[0.2,1] gear > 3.5)",
             counterexample={"throttle": [7, 26, 81, 47, 45, 97], "brake": [104, 14, 127, 50, 27, 185]},
             landscape="staircase",
