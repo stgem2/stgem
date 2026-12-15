@@ -45,9 +45,9 @@ jobs:
           # CPU-only torch: the default Linux wheel pulls ~2.5 GB of CUDA
           # libraries the tests do not use.
           pip install "torch~=2.2.1" --index-url https://download.pytorch.org/whl/cpu
-          # Only the package and the test tools; requirements.txt also brings
-          # in jupyter and sphinx.
-          pip install -e . pytest pytest-xdist
+          # Only the package, the Falsipy benchmark and the test tools;
+          # requirements.txt also brings in jupyter and sphinx.
+          pip install -e ".[benchmark]" pytest pytest-xdist
 
       - name: Run tests
         run: |

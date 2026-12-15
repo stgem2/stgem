@@ -14,7 +14,7 @@ usage:
         [--label my-experiment] [--machine laptop-a] [--history]
 
 Test suite generators: the names registered by the modules of benchmark/stgem/testsuitegenerators/ (see
---help), or module:function. Summarize the results with python -m benchmark.falsipy.report.
+--help), or module:function. Summarize the results with python -m falsipy.report.
 """
 
 import argparse
@@ -31,21 +31,42 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
 
-from benchmark.falsipy.records import load_records
+from falsipy.records import load_records
 
 REPO = Path(__file__).resolve().parents[2]
 
 
-def git_commit() -> str | None:
-    """The commit of the stgem checkout, with '+dirty' if it has changes."""
+def git_commit(directory=REPO, short=True) -> str | None:
+    """The commit of a git checkout (by default stgem's), with '+dirty' if it
+    has changes, or None if it is not a git checkout."""
     try:
-        commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=REPO, capture_output=True,
-                                text=True, check=True).stdout.strip()
-        dirty = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=REPO,
+        command = ["git", "rev-parse"] + (["--short"] if short else []) + ["HEAD"]
+        commit = subprocess.run(command, cwd=directory, capture_output=True, text=True, check=True).stdout.strip()
+        dirty = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=directory,
                                capture_output=True, text=True, check=True).stdout.strip()
         return commit + ("+dirty" if dirty else "")
     except (OSError, subprocess.CalledProcessError):
         return None
+
+
+def falsipy_source() -> dict:
+    """The Falsipy version and commit. pip records the commit of an install
+    from git (pip install git+https://...) in direct_url.json; for an install
+    from a local checkout, git gives it."""
+    from importlib.metadata import PackageNotFoundError, distribution  # pylint: disable=import-outside-toplevel
+    from urllib.parse import unquote, urlparse  # pylint: disable=import-outside-toplevel
+
+    try:
+        dist = distribution("falsipy")
+    except PackageNotFoundError:
+        return {"falsipy_version": None, "falsipy_commit": None}
+    commit = None
+    direct_url = json.loads(dist.read_text("direct_url.json") or "{}")
+    if "vcs_info" in direct_url:
+        commit = direct_url["vcs_info"].get("commit_id")
+    elif direct_url.get("url", "").startswith("file://"):
+        commit = git_commit(Path(unquote(urlparse(direct_url["url"]).path)), short=False)
+    return {"falsipy_version": dist.version, "falsipy_commit": commit}
 
 
 def cpu_model() -> str | None:
@@ -109,7 +130,7 @@ def run_one(problem_id: str, testsuitegenerator: str, options: dict, budget: int
     from stgem.limit import ExecutionCount  # pylint: disable=import-outside-toplevel
     from stgem.task import falsify  # pylint: disable=import-outside-toplevel
     from benchmark.stgem.testsuitegenerator import get_factory  # pylint: disable=import-outside-toplevel
-    from benchmark.falsipy.problems import PROBLEM_SHA256, PROBLEMS  # pylint: disable=import-outside-toplevel
+    from falsipy.problems import PROBLEM_SHA256, PROBLEMS  # pylint: disable=import-outside-toplevel
     from benchmark.stgem.sut import stgem_function  # pylint: disable=import-outside-toplevel
 
     problem = PROBLEMS[problem_id]
@@ -159,7 +180,7 @@ def run_one(problem_id: str, testsuitegenerator: str, options: dict, budget: int
 
 def main(argv=None):
     from benchmark.stgem.testsuitegenerator import testsuitegenerators  # pylint: disable=import-outside-toplevel
-    from benchmark.falsipy.problems import PROBLEM_SHA256, select  # pylint: disable=import-outside-toplevel
+    from falsipy.problems import PROBLEM_SHA256, select  # pylint: disable=import-outside-toplevel
 
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--testsuitegenerator", required=True, help=f"One of {', '.join(sorted(testsuitegenerators()))} (benchmark/stgem/testsuitegenerators/), or "
@@ -214,6 +235,7 @@ def main(argv=None):
         **factory_source(args.testsuitegenerator),
         "stgem_version": version("stgem"),
         "stgem_commit": git_commit(),
+        **falsipy_source(),
         "python": platform.python_version(),
         **machine_info(args.machine),
     }

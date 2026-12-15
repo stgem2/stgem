@@ -1,15 +1,18 @@
-"""Tests of the stgem side of the synthetic benchmark (benchmark/stgem/): every
-problem is falsifiable and gives valid outputs as a stgem SUT, and the harness
-and the report work end to end. test_falsipy.py tests Falsipy itself."""
+"""Tests of the stgem harness for the Falsipy benchmark (benchmark/stgem/):
+every problem is falsifiable and gives valid outputs as a stgem SUT, and the
+harness and the report work end to end. Falsipy has its own tests; it is
+installed with pip install -e ".[benchmark]"."""
 
 import json
 
 import numpy as np
 import pytest
 
-from benchmark.falsipy import report
-from benchmark.falsipy.problems import PROBLEM_SHA256, PROBLEMS
-from benchmark.stgem import run, testsuitegenerator
+pytest.importorskip("falsipy", reason='the Falsipy benchmark is not installed (pip install -e ".[benchmark]")')
+
+from falsipy import report
+from falsipy.problems import PROBLEM_SHA256, PROBLEMS
+from benchmark.stgem import calibrate, run, testsuitegenerator
 from benchmark.stgem.sut import robustness, signal, stgem_function
 from benchmark.stgem.testsuitegenerators.explore_exploit import explore_exploit
 from stgem.monitor.stl import as_robustness_monitor
@@ -121,6 +124,8 @@ def test_harness_and_report(tmp_path, capsys, monkeypatch):
         # Result files are published: no host name, only a machine description.
         assert "host" not in r and r["cpu_count"] and r["os"]
         assert r["factory"] == "benchmark.stgem.testsuitegenerators.random_search:random_search" and r["factory_sha256"]
+        # Which Falsipy: its version, and its commit from git or from pip's record of a git install.
+        assert r["falsipy_version"] and len(r["falsipy_commit"].removesuffix("+dirty")) == 40
         assert r["executed_tests"] <= 20
         assert r["falsified"] == (r["min_robustness"] <= 0)
         if r["falsified"]:
@@ -230,3 +235,8 @@ def test_registered_options_are_checked():
     # The registry rejects unknown options before the factory runs.
     with pytest.raises(ValueError):
         testsuitegenerator.get_factory("BO")(PROBLEMS["sines_d3"], 50, exploration=0.1)
+
+
+def test_calibration_not_into_installed_package(tmp_path):
+    with pytest.raises(SystemExit):
+        calibrate.main(["--problems", "sphere_d2", "--out", str(tmp_path / "site-packages" / "calibration.json")])

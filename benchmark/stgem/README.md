@@ -1,9 +1,16 @@
 # Running Falsipy with stgem
 
-The harness that runs stgem's test suite generators on the problems of [../falsipy](../falsipy), the calibration of
-the problems, and baseline results. Use it to check that a change to stgem does not make falsification worse, and to
-develop and tune test suite generators. [sut.py](sut.py) turns a problem, under its default parametrization or
-another one, into a stgem system under test.
+The harness that runs stgem's test suite generators on the problems of [Falsipy](https://github.com/stgem2/falsipy),
+the calibration of the problems, and baseline results. Use it to check that a change to stgem does not make
+falsification worse, and to develop and tune test suite generators. [sut.py](sut.py) turns a problem, under its
+default parametrization or another one, into a stgem system under test.
+
+## Installing Falsipy
+
+`pip install -e ".[benchmark]"` installs the Falsipy version that stgem pins (a tag in `pyproject.toml`). To work on
+the problems, install a Falsipy checkout instead: `pip install -e path/to/falsipy`. Every run records the Falsipy
+version and commit (`falsipy_version`, `falsipy_commit`, with `+dirty` for a checkout with changes), and the hash
+of its problem's file.
 
 ## Running the benchmark
 
@@ -98,10 +105,13 @@ for the 50 original problems.
 python -m benchmark.stgem.calibrate --samples 50000 [--problems ...] [--stale]
 ```
 
-This samples each problem uniformly at random and updates [calibration.json](../falsipy/calibration.json), with the
-hash of each problem's file. Run it after adding or changing a problem: `--stale` selects the problems whose
-calibration is missing or was made with another version of their file. It also records how informative the
-robustness is: its quantiles and its number of distinct values over the samples.
+This samples each problem uniformly at random and updates Falsipy's `calibration.json`, with the hash of each
+problem's file. That must be a Falsipy checkout installed with `pip install -e`, so that the calibration can be
+committed there; the script refuses to write into an installed package (give `--out` otherwise). Run it after adding
+or changing a problem: `--stale` selects the problems whose calibration is missing or was made with another version
+of their file. It also records how informative the robustness is: its quantiles and its number of distinct values
+over the samples. `pytest tests/synthetic_benchmark` checks that every counterexample falsifies its requirement,
+which Falsipy cannot check on its own.
 
 ## Baseline results
 

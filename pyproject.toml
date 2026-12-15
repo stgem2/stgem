@@ -57,6 +57,8 @@ dependencies = [
 [project.optional-dependencies]
 # Distributed test execution (stgem.distributed).
 distributed = ["ray>=2.35"]
+# The Falsipy benchmark (benchmark/stgem, tests/synthetic_benchmark).
+benchmark = ["falsipy[report] @ git+https://github.com/stgem2/falsipy@v0.1.0"]
 
 [project.urls]
 Homepage = "https://github.com/stgem2/stgem"

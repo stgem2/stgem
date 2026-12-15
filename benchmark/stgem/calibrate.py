@@ -7,7 +7,11 @@ Random search with a budget of B tests then succeeds with probability
 the spread of the scaled robustness over the random samples.
 
 usage: python -m benchmark.stgem.calibrate [--samples 20000] [--workers 8] [--problems ID ...] [--stale]
-           [--out benchmark/falsipy/calibration.json]
+           [--out path/to/falsipy/falsipy/calibration.json]
+
+The calibration belongs to Falsipy: by default it goes to the calibration.json
+of the installed Falsipy, which must be a checkout installed with
+pip install -e, so that the result can be committed there.
 """
 
 import argparse
@@ -19,7 +23,7 @@ from pathlib import Path
 
 import numpy as np
 
-from benchmark.falsipy import CALIBRATION_FILE as DEFAULT_OUT
+from falsipy import CALIBRATION_FILE as DEFAULT_OUT
 BUDGETS = (300, 1500)
 
 
@@ -27,7 +31,7 @@ def _calibrate_one(problem_id, samples, seed):
     os.environ.setdefault("OMP_NUM_THREADS", "1")
     from stgem.monitor.stl import as_robustness_monitor  # pylint: disable=import-outside-toplevel
     from stgem.sut import as_SystemUnderTest  # pylint: disable=import-outside-toplevel
-    from benchmark.falsipy.problems import PROBLEM_SHA256, PROBLEMS  # pylint: disable=import-outside-toplevel
+    from falsipy.problems import PROBLEM_SHA256, PROBLEMS  # pylint: disable=import-outside-toplevel
     from benchmark.stgem.sut import stgem_function  # pylint: disable=import-outside-toplevel
 
     problem = PROBLEMS[problem_id]
@@ -74,7 +78,7 @@ def _calibrate_one(problem_id, samples, seed):
 
 
 def main(argv=None):
-    from benchmark.falsipy.problems import PROBLEM_SHA256, select  # pylint: disable=import-outside-toplevel
+    from falsipy.problems import PROBLEM_SHA256, select  # pylint: disable=import-outside-toplevel
 
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--samples", type=int, default=20000)
@@ -89,6 +93,9 @@ def main(argv=None):
                         help="Only problems whose calibration is missing or was made with another version of "
                              "their problem file (see problem_sha256).")
     args = parser.parse_args(argv)
+    if not args.no_save and "site-packages" in args.out.resolve().parts:
+        parser.error(f"{args.out} is in an installed package. Install a Falsipy checkout with "
+                     f"pip install -e path/to/falsipy, or give --out.")
 
     problems = select(args.problems, tags=args.tags)
     if args.stale:

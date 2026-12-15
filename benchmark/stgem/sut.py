@@ -1,6 +1,6 @@
 """stgem systems under test for the benchmark problems.
 
-benchmark.falsipy.problem describes the problems without reference to stgem. This
+falsipy.problem describes the problems without reference to stgem. This
 module turns a problem, under its default parametrization or another one,
 into a Python function with stgem feature annotations, which stgem wraps as a
 PythonFunctionSystemUnderTest:
@@ -21,7 +21,7 @@ from stgem.features import (FeatureVector, PiecewiseConstantSignal, PiecewiseLin
 from stgem.monitor.stl import as_robustness_monitor
 from stgem.sut import as_SystemUnderTest
 
-from benchmark.falsipy.problem import Parameter, PiecewiseConstant, PiecewiseLinear, Problem, SignalInput, System
+from falsipy.problem import Parameter, PiecewiseConstant, PiecewiseLinear, Problem, SignalInput, System
 
 _SIGNAL_FEATURES = {PiecewiseConstant: PiecewiseConstantSignal, PiecewiseLinear: PiecewiseLinearSignal}
 
