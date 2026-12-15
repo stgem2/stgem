@@ -71,7 +71,8 @@ def bucket(u):
 def _system(function, output, maximum, horizon, u_max=1):
     """A system with one signal input u in [0, u_max], pieces of 1 s, and one output."""
     return System(function.__name__, function, [SignalInput("u", 0, u_max)], [Output(output, 0, maximum)],
-                  horizon=horizon, sampling_period=DT, parametrization={"u": PiecewiseConstant.uniform(horizon, horizon)})
+                  horizon=horizon, sampling_period=DT,
+                  parametrization={"u": PiecewiseConstant.uniform(horizon, horizon)})
 
 
 PULSE_COUNTER = _system(pulse_counter, "count", 12, 12)

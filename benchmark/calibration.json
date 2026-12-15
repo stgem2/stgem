@@ -39,6 +39,46 @@
   "random_success_300": 0.19432737975550152,
   "random_success_1500": 0.660536546817495
  },
+ "car_gear1_stable": {
+  "problem": "car_gear1_stable",
+  "landscape": "plateau",
+  "input_dimension": 12,
+  "samples": 50000,
+  "hits": 1651,
+  "p_falsify": 0.03302,
+  "p_falsify_upper95": null,
+  "scaled_robustness_quantiles": {
+   "0.0": 0.0,
+   "0.01": 0.0,
+   "0.1": 0.2,
+   "0.5": 1.0,
+   "0.9": 1.0
+  },
+  "distinct_scaled_robustness": 3,
+  "ms_per_test": 37.863639588320076,
+  "random_success_300": 0.9999578063102376,
+  "random_success_1500": 1.0
+ },
+ "car_gear2_stable": {
+  "problem": "car_gear2_stable",
+  "landscape": "plateau",
+  "input_dimension": 12,
+  "samples": 50000,
+  "hits": 1116,
+  "p_falsify": 0.02232,
+  "p_falsify_upper95": null,
+  "scaled_robustness_quantiles": {
+   "0.0": 0.0,
+   "0.01": 0.0,
+   "0.1": 0.3333333333333333,
+   "0.5": 0.3333333333333333,
+   "0.9": 0.3333333333333333
+  },
+  "distinct_scaled_robustness": 2,
+  "ms_per_test": 37.94984729834003,
+  "random_success_300": 0.9988544360789121,
+  "random_success_1500": 0.999999999999998
+ },
  "car_kickdown": {
   "problem": "car_kickdown",
   "landscape": "staircase",
@@ -58,6 +98,26 @@
   "ms_per_test": 14.774549293341115,
   "random_success_300": 0.15974551905477008,
   "random_success_1500": 0.5811541797738395
+ },
+ "car_kickdown_fine": {
+  "problem": "car_kickdown_fine",
+  "landscape": "plateau",
+  "input_dimension": 62,
+  "samples": 50000,
+  "hits": 4128,
+  "p_falsify": 0.08256,
+  "p_falsify_upper95": null,
+  "scaled_robustness_quantiles": {
+   "0.0": 0.0,
+   "0.01": 0.0,
+   "0.1": 0.2,
+   "0.5": 0.2,
+   "0.9": 0.6000000000000001
+  },
+  "distinct_scaled_robustness": 4,
+  "ms_per_test": 19.715487415000098,
+  "random_success_300": 0.9999999999940666,
+  "random_success_1500": 1.0
  },
  "car_rpm": {
   "problem": "car_rpm",
@@ -99,6 +159,66 @@
   "random_success_300": "< 0.018",
   "random_success_1500": "< 0.086"
  },
+ "car_rpm_speed_4s": {
+  "problem": "car_rpm_speed_4s",
+  "landscape": "deceptive",
+  "input_dimension": 12,
+  "samples": 50000,
+  "hits": 31,
+  "p_falsify": 0.00062,
+  "p_falsify_upper95": null,
+  "scaled_robustness_quantiles": {
+   "0.0": 0.0,
+   "0.01": 0.025144945379054394,
+   "0.1": 0.1353851504437924,
+   "0.5": 0.33696658203751045,
+   "0.9": 0.5073048760236814
+  },
+  "distinct_scaled_robustness": 46761,
+  "ms_per_test": 4.095489160839934,
+  "random_success_300": 0.16977429700918256,
+  "random_success_1500": 0.6055600700925186
+ },
+ "car_rpm_speed_8s": {
+  "problem": "car_rpm_speed_8s",
+  "landscape": "deceptive",
+  "input_dimension": 12,
+  "samples": 50000,
+  "hits": 0,
+  "p_falsify": 0.0,
+  "p_falsify_upper95": 6e-05,
+  "scaled_robustness_quantiles": {
+   "0.0": 0.00047887658796727403,
+   "0.01": 0.027972660244800295,
+   "0.1": 0.1374166858909973,
+   "0.5": 0.338201378351055,
+   "0.9": 0.5062257133959375
+  },
+  "distinct_scaled_robustness": 47318,
+  "ms_per_test": 4.0465901874999695,
+  "random_success_300": "< 0.018",
+  "random_success_1500": "< 0.086"
+ },
+ "car_rpm_speed_abc": {
+  "problem": "car_rpm_speed_abc",
+  "landscape": "deceptive",
+  "input_dimension": 12,
+  "samples": 50000,
+  "hits": 31,
+  "p_falsify": 0.00062,
+  "p_falsify_upper95": null,
+  "scaled_robustness_quantiles": {
+   "0.0": 0.0,
+   "0.01": 0.024620537810120448,
+   "0.1": 0.13515734425792847,
+   "0.5": 0.33606970649661944,
+   "0.9": 0.5042652223521937
+  },
+  "distinct_scaled_robustness": 46900,
+  "ms_per_test": 6.658273675819946,
+  "random_success_300": 0.16977429700918256,
+  "random_success_1500": 0.6055600700925186
+ },
  "car_speed": {
   "problem": "car_speed",
   "landscape": "smooth",
@@ -118,6 +238,66 @@
   "ms_per_test": 2.420833921660669,
   "random_success_300": 0.10776137511291384,
   "random_success_1500": 0.4345358199076391
+ },
+ "car_speed_fine": {
+  "problem": "car_speed_fine",
+  "landscape": "smooth",
+  "input_dimension": 62,
+  "samples": 50000,
+  "hits": 0,
+  "p_falsify": 0.0,
+  "p_falsify_upper95": 6e-05,
+  "scaled_robustness_quantiles": {
+   "0.0": 0.24119895671047567,
+   "0.01": 0.3796493537364981,
+   "0.1": 0.4554875228991119,
+   "0.5": 0.5534834263204862,
+   "0.9": 0.6792740955188477
+  },
+  "distinct_scaled_robustness": 46201,
+  "ms_per_test": 2.4340286724999896,
+  "random_success_300": "< 0.018",
+  "random_success_1500": "< 0.086"
+ },
+ "condenser_band": {
+  "problem": "condenser_band",
+  "landscape": "smooth",
+  "input_dimension": 20,
+  "samples": 50000,
+  "hits": 0,
+  "p_falsify": 0.0,
+  "p_falsify_upper95": 6e-05,
+  "scaled_robustness_quantiles": {
+   "0.0": 0.010357842235752202,
+   "0.01": 0.017504215290133872,
+   "0.1": 0.021697551080405903,
+   "0.5": 0.026220773873061806,
+   "0.9": 0.02974267458960109
+  },
+  "distinct_scaled_robustness": 12988,
+  "ms_per_test": 2.766378235000011,
+  "random_success_300": "< 0.018",
+  "random_success_1500": "< 0.086"
+ },
+ "condenser_band_narrow": {
+  "problem": "condenser_band_narrow",
+  "landscape": "smooth",
+  "input_dimension": 20,
+  "samples": 50000,
+  "hits": 285,
+  "p_falsify": 0.0057,
+  "p_falsify_upper95": null,
+  "scaled_robustness_quantiles": {
+   "0.0": 0.0,
+   "0.01": 0.0008199346587840829,
+   "0.1": 0.005098160673355233,
+   "0.5": 0.00962930085250855,
+   "0.9": 0.01301278288209603
+  },
+  "distinct_scaled_robustness": 12344,
+  "ms_per_test": 2.756085306659952,
+  "random_success_300": 0.8200168599436956,
+  "random_success_1500": 0.9998111316778961
  },
  "debounce": {
   "problem": "debounce",
@@ -178,6 +358,26 @@
   "ms_per_test": 0.03800285750068724,
   "random_success_300": 0.4835243142527388,
   "random_success_1500": 0.9632506717646314
+ },
+ "gcas_ground": {
+  "problem": "gcas_ground",
+  "landscape": "smooth",
+  "input_dimension": 3,
+  "samples": 50000,
+  "hits": 93,
+  "p_falsify": 0.00186,
+  "p_falsify_upper95": null,
+  "scaled_robustness_quantiles": {
+   "0.0": 0.0,
+   "0.01": 0.007679235442360404,
+   "0.1": 0.03706347577133524,
+   "0.5": 0.10293379235269964,
+   "0.9": 0.1679113496857694
+  },
+  "distinct_scaled_robustness": 43655,
+  "ms_per_test": 1.1190634816599776,
+  "random_success_300": 0.4279446830848299,
+  "random_success_1500": 0.9387381465105633
  },
  "himmelblau_d2": {
   "problem": "himmelblau_d2",

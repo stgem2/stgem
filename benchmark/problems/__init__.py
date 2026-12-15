@@ -1,5 +1,8 @@
-"""The benchmark problems. Each module in this package defines SUT functions and
-a list PROBLEMS of Problem objects; this module collects them by id."""
+"""The benchmark problems. Each module in this package defines systems and a
+list PROBLEMS of Problem objects; this module collects them by id.
+
+Problems tagged "archcomplike" are analogues of the falsification benchmarks of
+ARCH-COMP (AT, AFC, NN, CC, WT, SC, F16): select them with tags=["archcomplike"]."""
 
 import fnmatch
 import importlib
@@ -15,6 +18,12 @@ MODULES = [
     "thermostat",
     "motor",
     "logic",
+    "platoon",
+    "fuel",
+    "maglev",
+    "turbine",
+    "condenser",
+    "gcas",
 ]
 
 
@@ -32,16 +41,18 @@ def _load():
 PROBLEMS = _load()
 
 
-def select(patterns=None, landscapes=None):
-    """Problems whose id matches one of the glob patterns (all if None) and
-    whose landscape is one of the given ones (any if None), in the order of
-    PROBLEMS."""
+def select(patterns=None, landscapes=None, tags=None):
+    """Problems whose id matches one of the glob patterns (all if None),
+    whose landscape is one of the given ones (any if None) and that have one
+    of the given tags (any if None), in the order of PROBLEMS."""
 
     selected = []
     for pid, problem in PROBLEMS.items():
         if patterns and not any(fnmatch.fnmatchcase(pid, p) for p in patterns):
             continue
         if landscapes and problem.landscape not in landscapes:
+            continue
+        if tags and not set(tags) & set(problem.tags):
             continue
         selected.append(problem)
     if patterns:

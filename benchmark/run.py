@@ -8,7 +8,7 @@ and seed) are skipped.
 
 usage:
     python -m benchmark.run --testsuitegenerator OGAN --budget 300 --seeds 10 --workers 8 \\
-        --out benchmark/results/ogan.jsonl [--problems 'sphere*' tank_low] [--landscapes smooth]
+        --out benchmark/results/ogan.jsonl [--problems 'sphere*' tank_low] [--landscapes smooth] [--tags archcomplike]
         [--options '{"model_parameters": {"train_settings": {"discriminator_epochs": 150}}}']
         [--label my-experiment] [--machine laptop-a] [--history]
 
@@ -179,6 +179,8 @@ def main(argv=None):
     parser.add_argument("--first-seed", type=int, default=1, help="Seeds are first-seed, first-seed + 1, ...")
     parser.add_argument("--problems", nargs="*", default=None, help="Problem ids or glob patterns (default all).")
     parser.add_argument("--landscapes", nargs="*", default=None, help="Only problems with these landscapes.")
+    parser.add_argument("--tags", nargs="*", default=None,
+                        help="Only problems with one of these tags, e.g. 'archcomplike' for the ARCH-COMP analogues.")
     parser.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1))
     parser.add_argument("--out", type=Path, required=True, help="JSON lines file; new runs are appended.")
     parser.add_argument("--label", default=None, help="Free text stored with every run, e.g. the experiment name.")
@@ -198,7 +200,7 @@ def main(argv=None):
     warning = alpha_warning(args.testsuitegenerator, options)
     if warning:
         print(f"Warning: {warning}", file=sys.stderr)
-    problems = select(args.problems, args.landscapes)
+    problems = select(args.problems, args.landscapes, args.tags)
     seeds = range(args.first_seed, args.first_seed + args.seeds)
 
     done = {run_key(r) for r in load_records(args.out) if r.get("error") is None}

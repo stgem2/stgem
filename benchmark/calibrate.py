@@ -79,13 +79,14 @@ def main(argv=None):
     parser.add_argument("--samples", type=int, default=20000)
     parser.add_argument("--workers", type=int, default=os.cpu_count())
     parser.add_argument("--problems", nargs="*", default=None, help="Problem ids or glob patterns.")
+    parser.add_argument("--tags", nargs="*", default=None, help="Only problems with one of these tags.")
     parser.add_argument("--seed", type=int, default=12345)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT,
                         help="JSON file; existing entries for other problems are kept.")
     parser.add_argument("--no-save", action="store_true", help="Only print the table.")
     args = parser.parse_args(argv)
 
-    problems = select(args.problems)
+    problems = select(args.problems, tags=args.tags)
     results = {}
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         futures = {pool.submit(_calibrate_one, p.id, args.samples, args.seed): p.id for p in problems}

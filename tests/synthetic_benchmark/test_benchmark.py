@@ -18,9 +18,11 @@ from stgem.sut import as_SystemUnderTest
 IDS = list(PROBLEMS)
 
 
-def test_fifty_problems():
-    assert len(PROBLEMS) == 50
+def test_problem_count():
+    assert len(PROBLEMS) == 74
     assert {p.landscape for p in PROBLEMS.values()} == set(LANDSCAPES)
+    # The analogues of the ARCH-COMP falsification benchmarks.
+    assert len([p for p in PROBLEMS.values() if "archcomplike" in p.tags]) == 28
 
 
 @pytest.mark.parametrize("pid", IDS)
@@ -131,7 +133,8 @@ def test_bad_parametrization():
 
 def instance1_factory(problem, budget):
     """A factory that chooses its own parametrization (used by test_harness_parametrization)."""
-    return {"exploit_generator": "Random", "parametrization": {"throttle": {"type": "piecewise_constant", "pieces": 30}}}
+    return {"exploit_generator": "Random",
+            "parametrization": {"throttle": {"type": "piecewise_constant", "pieces": 30}}}
 
 
 def test_harness_parametrization(monkeypatch):
@@ -146,6 +149,9 @@ def test_harness_parametrization(monkeypatch):
 def test_select():
     assert [p.id for p in select(["sphere_d2"])] == ["sphere_d2"]
     assert all(p.landscape == "plateau" for p in select(landscapes=["plateau"]))
+    arch = select(tags=["archcomplike"])
+    assert arch and all("archcomplike" in p.tags for p in arch)
+    assert [p.id for p in select(["car_*"], tags=["archcomplike"])] == [p.id for p in arch if p.id.startswith("car_")]
     with pytest.raises(ValueError):
         select(["no_such_problem"])
 
