@@ -34,14 +34,7 @@ def test_description(pid):
     assert set(problem.counterexample) == {i.name for i in problem.inputs}
 
 
-# debounce counts a full step on the first sample, so u high all the time
-# gives a timer of 12.1 against a declared maximum of 12. Fixing the model
-# would change the scaled robustness and with it the baseline results.
-KNOWN_OUT_OF_BOUNDS = {"debounce"}
-
-
-@pytest.mark.parametrize("pid", [pytest.param(pid, marks=pytest.mark.xfail(strict=True, reason="timer reaches 12.1"))
-                                 if pid in KNOWN_OUT_OF_BOUNDS else pid for pid in IDS])
+@pytest.mark.parametrize("pid", IDS)
 def test_execute_within_bounds(pid):
     # System.execute on the counterexample and on the corners of the input
     # space gives every output, within its declared range.

@@ -46,12 +46,16 @@ def sequence_lock(u):
 
 
 def debounce(u):
-    """How long u has been above 0.9 without interruption (an alarm timer)."""
+    """How long u has been above 0.9 without interruption (an alarm timer):
+    0 at the first sample above 0.9, so at most the horizon."""
     values = u
     timer = np.empty(len(values))
     time_above = 0.0
     for i, x in enumerate(values):
-        time_above = time_above + DT if x > 0.9 else 0.0
+        if x <= 0.9:
+            time_above = 0.0
+        elif i > 0 and values[i - 1] > 0.9:
+            time_above += DT
         timer[i] = time_above
     return {"timer": timer}
 

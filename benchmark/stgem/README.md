@@ -102,7 +102,9 @@ of distinct values over the samples.
 ## Baseline results
 
 The baselines cover the 50 original problems; the ARCH-COMP analogues have none yet. `report --compare` only
-compares the problems that both files contain.
+compares the problems that both files contain. The `debounce` timer has since been fixed (it now starts at 0, so
+it stays within its declared range): its baseline runs used the old timer, so compare `debounce` only with new
+runs.
 
 [results/](results) holds the baselines, made on a MacBook with an Apple M5 Pro (15 cores, 14 workers) at benchmark
 commit 977b7c8, on top of main d7d7d6d (stgem 2.1.4 with the float32 fix of PR #24 and the changes of PRs #21 and
