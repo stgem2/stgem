@@ -1,6 +1,7 @@
 import copy
 import gc
 import math
+import numbers
 import os
 
 import dill as pickle
@@ -482,15 +483,24 @@ class ExploreExploitOneGoal(TestSuiteGenerator):
     Parameters:
         explore_generator (TestGenerator): The generator used for exploration.
         exploit_generator (TestGenerator): The generator used for exploitation.
-        resources_for_exploration (float): Proportion of resources allocated for exploration.
+        resources_for_exploration (float | int): Exploration budget. A float
+            in [0, 1] (including 1.0) is the proportion of resources used for
+            exploration. An int (including 1) is the number of tests executed
+            with the exploration generator before switching to exploitation.
         resources_for_training (float): Proportion of resources allocated for training.
         robustness_threshold (float): Threshold for robustness to be considered critical.
     """
 
+    # Tests executed by this test suite generator, for an exploration budget
+    # given as a number of tests. A class attribute so that subclasses that do
+    # not call this __init__ (OGAN_TestSuiteGenerator, WOGAN_TestSuiteGenerator)
+    # but use step() still have it.
+    executed_tests = 0
+
     def __init__(self,
                  explore_generator: TestGenerator,
                  exploit_generator: TestGenerator,
-                 resources_for_exploration: float = 0.2,
+                 resources_for_exploration: float | int = 0.2,
                  resources_for_training: float = 0.8,
                  robustness_threshold: float = 0.0,
                  sut: SystemUnderTest | None = None,
@@ -506,7 +516,9 @@ class ExploreExploitOneGoal(TestSuiteGenerator):
             exploit_generator (TestGenerator): The generator used for exploitation.
             goal (Monitor): The monitor defining the goal.
             limit (Limit): The limit object to define resource or execution limits.
-            resources_for_exploration (float, optional): Proportion of resources allocated for exploration. Defaults to 0.2.
+            resources_for_exploration (float | int, optional): Exploration
+                budget: a float in [0, 1] is a proportion of the resources,
+                an int is a number of tests. Defaults to 0.2.
             resources_for_training (float, optional): Proportion of resources allocated for training. Defaults to 0.8.
             robustness_threshold (float, optional): Threshold for robustness to be considered critical. Defaults to 0.0.
         """
@@ -518,11 +530,41 @@ class ExploreExploitOneGoal(TestSuiteGenerator):
         self.resources_for_exploration = resources_for_exploration
         self.resources_for_training = resources_for_training
 
+        self.executed_tests = 0
+
         self.min_robustness = 1.0
         self.robustness_threshold = robustness_threshold
 
     def __str__(self):
         return self.__class__.__name__ + "(" + str(self.explore_generator) + "," + str(self.exploit_generator) + ")"
+
+    @property
+    def resources_for_exploration(self) -> float | int:
+        """The exploration budget: a float in [0, 1] is a proportion of the
+        resources, an int is a number of tests."""
+        return self._resources_for_exploration
+
+    @resources_for_exploration.setter
+    def resources_for_exploration(self, value: float | int):
+        # bool is an int in Python, but True as "one test" is surely a mistake.
+        if isinstance(value, bool) or not isinstance(value, numbers.Real):
+            raise TypeError(f"The exploration budget must be a float (a proportion) or an int (a number of tests), "
+                            f"got {value!r}.")
+        if isinstance(value, numbers.Integral):
+            if value < 0:
+                raise ValueError(f"The exploration budget cannot be a negative number of tests, got {value}.")
+            value = int(value)
+        else:
+            if not 0 <= value <= 1:
+                hint = f" For {int(value)} tests, give the int {int(value)}." if float(value).is_integer() else ""
+                raise ValueError(f"An exploration budget given as a float is a proportion in [0, 1], got {value}.{hint}")
+            value = float(value)
+        self._resources_for_exploration = value
+
+    @property
+    def exploration_is_test_count(self) -> bool:
+        """True if the exploration budget is a number of tests."""
+        return isinstance(self._resources_for_exploration, int)
 
     def initialize(self):
         if self.has_been_initialized: return
@@ -543,8 +585,15 @@ class ExploreExploitOneGoal(TestSuiteGenerator):
             TestGenerator: The selected generator.
         """
 
-        resources_remaining = self.limit.resources_remaining()
-        use_explore_generator = resources_remaining > 1 - self.resources_for_exploration
+        if not self.exploit_generator:
+            # Nothing to exploit with: explore whatever the budget says.
+            return self.explore_generator
+
+        if self.exploration_is_test_count:
+            use_explore_generator = self.executed_tests < self.resources_for_exploration
+        else:
+            resources_remaining = self.limit.resources_remaining()
+            use_explore_generator = resources_remaining > 1 - self.resources_for_exploration
 
         if use_explore_generator:
             return self.explore_generator
@@ -589,6 +638,7 @@ class ExploreExploitOneGoal(TestSuiteGenerator):
         # Execute a test.
         output_fv, output_features = self.sut.execute_test_fv(input_fv)
         self.limit.add("executed_tests")
+        self.executed_tests += 1
         if "execution_time" in output_features:
             self.limit.add("execution_time", output_features["execution_time"])
 

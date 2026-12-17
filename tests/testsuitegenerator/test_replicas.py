@@ -21,7 +21,7 @@ def f(x: Real(min_value=0, max_value=1)) -> Real("y", min_value=0, max_value=1):
 
 class TinyRandomSearch(ExploreExploitOneGoal):
     def __init__(self):
-        super().__init__(explore_generator=RandomGenerator(), exploit_generator=None, resources_for_exploration=1)
+        super().__init__(explore_generator=RandomGenerator(), exploit_generator=None, resources_for_exploration=1.0)
         sut = as_SystemUnderTest(f)
         self.setup(sut=sut, goal=as_robustness_monitor("y > -1", input_fv=sut.new_ifv()), limit=ExecutionCount(3))
 

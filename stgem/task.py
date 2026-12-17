@@ -256,7 +256,7 @@ def generate_critical_tests(sut: SystemUnderTest,  # pylint: disable=too-many-po
     sut = as_SystemUnderTest(sut)
     if test_suite_generator is None:
         exploit_generator = as_Generator(generator, sut)
-        resources_for_exploration = 0.2 if exploit_generator else 1
+        resources_for_exploration = 0.2 if exploit_generator else 1.0
         tsg = ExploreExploitOneGoal(
             explore_generator=RandomGenerator(),
             exploit_generator=exploit_generator,

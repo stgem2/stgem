@@ -45,6 +45,11 @@ provide methods for setting up, stepping through, and finalizing test runs, as w
 - **Key Points**:
     - Uses separate generators for exploration and exploitation.
     - Defines a goal through a monitor and allocates resources for exploration and training.
+    - The exploration budget `resources_for_exploration` is a proportion of the resources if it is a float in
+      [0, 1] (`0.2`, `1.0`) and a number of tests if it is an int (`10`, `1`). A number of tests does not grow with
+      the budget: `resources_for_exploration=10` explores with 10 tests whether the limit is 50 or 5000 tests, and
+      it is counted in tests even when the limit is wall time. Note that `1` means one test and `1.0` means
+      exploring all the time. Without an exploit generator, the explore generator is always used.
     - Tracks robustness and updates the search space with generated tests.
     - Trains the selected generator on the search space.
 
