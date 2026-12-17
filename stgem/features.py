@@ -818,6 +818,150 @@ class PiecewiseConstantSignal(SignalRepresentation):
         return [timestamps, values]
 
 
+class PerPointRanges:
+    """Mixin that gives a RealVector (or a SignalRepresentation) a separate
+    range for each of its components instead of one range shared by all.
+
+    Put it before the vector class in the bases, e.g. ``class
+    MySignal(PerPointRanges, SignalRepresentation)``, and call
+    ``self._set_per_point_ranges(min_value, max_value)`` in ``__init__``
+    after the vector class has been initialized.
+
+    Every component is packed to [-1, 1] relative to its own range, so every
+    test generator (random, OGAN, WOGAN, BO, ...) only produces values within
+    the per-point ranges without any rejection of invalid tests. A component
+    whose minimum equals its maximum is fixed: it packs to 0 and always
+    unpacks to its fixed value (the generators still see it as a search
+    dimension, but it has no effect).
+
+    The usual scalar range (``range``, ``_min_value``, ``_max_value``) is kept
+    as the envelope of the per-point ranges: the smallest minimum and the
+    largest maximum. Code that needs one range for the whole signal, such as
+    robustness scaling in STL monitors or plotting, uses the envelope."""
+
+    @staticmethod
+    def _broadcast_bound(bound, dimension, what):
+        if bound is None:
+            raise ValueError(f"Per-point ranges need a {what} value.")
+        b = np.asarray(bound, dtype=float)
+        if b.ndim == 0:
+            return np.full(dimension, float(b))
+        if b.shape != (dimension,):
+            raise ValueError(f"Expected a scalar or {dimension} {what} values, got {len(b.reshape(-1))}.")
+        return b.copy()
+
+    def _set_per_point_ranges(self, min_value, max_value):
+        mins = self._broadcast_bound(min_value, self.dimension, "minimum")
+        maxs = self._broadcast_bound(max_value, self.dimension, "maximum")
+        bad = np.nonzero(mins > maxs)[0]
+        if len(bad) > 0:
+            i = int(bad[0])
+            raise ValueError(f"The minimum value {mins[i]} of point {i} cannot exceed its maximum value {maxs[i]}.")
+        self._min_values = mins
+        self._max_values = maxs
+        # The envelope serves code that expects a single range.
+        self._min_value = float(mins.min()) if len(mins) > 0 else None
+        self._max_value = float(maxs.max()) if len(maxs) > 0 else None
+        self._has_range = len(mins) > 0
+
+    @property
+    def min_values(self) -> np.ndarray:
+        """The minimum value of each point."""
+        return self._min_values.copy()
+
+    @property
+    def max_values(self) -> np.ndarray:
+        """The maximum value of each point."""
+        return self._max_values.copy()
+
+    @property
+    def point_ranges(self) -> list:
+        """The range [min, max] of each point."""
+        return [[float(m), float(M)] for m, M in zip(self._min_values, self._max_values)]
+
+    def pack(self):
+        if self._value is None:
+            raise ValueError("Cannot pack as no value has been set.")
+
+        x = np.asarray(self._value, dtype=float)
+        m, M = self._min_values, self._max_values
+        width = M - m
+        # Fixed points (zero width) pack to the middle of [-1, 1].
+        packed = np.zeros_like(x)
+        np.divide(2 * (x - m), width, out=packed, where=width > 0)
+        packed = np.where(width > 0, packed - 1, 0.0)
+        return _snap_to_unit_interval(packed)
+
+    def unpack(self, value):
+        if np.isscalar(value):
+            value = [value]
+        x = np.asarray(value, dtype=float)
+        m, M = self._min_values, self._max_values
+        self._value = 0.5 * ((M - m) * x + M + m)
+
+    def set(self, value):
+        try:
+            iter(value)
+        except TypeError as exc:
+            raise ValueError("Values must be iterable.") from exc
+        v = np.array(value, dtype=float)
+        if len(v) != self.dimension:
+            raise ValueError(f"Expected a value of dimension {self.dimension} got {len(v)}.")
+        if self._clip:
+            v = np.clip(v, self._min_values, self._max_values)
+
+        self._value = v
+
+
+class BoundedPiecewiseConstantSignal(PerPointRanges, PiecewiseConstantSignal):
+    """A piecewise constant signal with a separate range for each piece.
+
+    ``min_value`` and ``max_value`` are each either a scalar, which applies to
+    every piece, or a sequence with one value per piece. With scalars this
+    behaves exactly like PiecewiseConstantSignal. Use it to restrict the shape
+    of an input signal, for example to search only signals that are high in
+    one piece and low in the next:
+
+        BoundedPiecewiseConstantSignal(piece_durations=[10] * 4,
+                                       min_value=[0, 60, 0, 0],
+                                       max_value=[100, 100, 10, 100])
+
+    A piece whose minimum equals its maximum is fixed to that value."""
+
+    def __init__(self, piece_durations, sampling_period=1, min_value=None, max_value=None,  # pylint: disable=too-many-positional-arguments,too-many-arguments
+                 name="", clip=False, round_duration=True):
+        """
+        Initialize the BoundedPiecewiseConstantSignal object.
+
+        Args:
+            piece_durations (list[float]): How long each piece of the signal is.
+            sampling_period (float): Duration between time samples.
+            min_value (float | list[float]): Minimum value of all pieces or of each piece.
+            max_value (float | list[float]): Maximum value of all pieces or of each piece.
+            name (str, optional): Name of the signal. Defaults to "".
+            clip (bool, optional): Indicates if set values are clipped to the range of their piece. Defaults to False.
+            round_duration (bool, optional): Indicates if the summed durations should be rounded to the nearest integer. Defaults to True.
+
+        Raises:
+            ValueError: If a bound is missing, has the wrong length, or a
+                minimum exceeds its maximum.
+        """
+        # The parent gets no range: the per-point ranges set it below.
+        super().__init__(piece_durations, sampling_period=sampling_period, name=name, clip=clip,
+                         round_duration=round_duration)
+        self._set_per_point_ranges(min_value, max_value)
+
+    def __str__(self):
+        duration = sum(self._piece_durations)
+        if self._round_duration:
+            duration = round(duration, 0)
+        return (f"BoundedPiecewiseConstantSignal('{self._name}', "
+                f"min_values={self._min_values.tolist()}, max_values={self._max_values.tolist()}, "
+                f"control_points={self._N_control_points}, duration={duration}, "
+                f"piece_durations={self._piece_durations}, "
+                f"sampling_period={self._sampling_period})")
+
+
 class PiecewiseLinearSignal(SignalRepresentation):
     """Represents a continuous function made up of linear pieces."""
 

@@ -22,7 +22,9 @@ All classes inherit from the abstract base class `Feature` and follow the interf
    - `FeatureVector(Feature)`
    - `RealVector(Feature)`
       - `SignalRepresentation(RealVector)`
-         - `PiecewiseConstantSignal(PiecewiseConstantSignal)`
+         - `PiecewiseConstantSignal(SignalRepresentation)`
+            - `BoundedPiecewiseConstantSignal(PerPointRanges, PiecewiseConstantSignal)`
+         - `PiecewiseLinearSignal(SignalRepresentation)`
    - `Signal(Feature)`
    - `Real(Feature)`
 
@@ -67,6 +69,14 @@ All classes inherit from the abstract base class `Feature` and follow the interf
   - It is a type of `SignalRepresentation` that uses control points to define segments of constant value over time.
   - It includes attributes like piece durations and sampling period.
   - It provides a method to synthesize a piecewise constant signal from control points.
+
+### BoundedPiecewiseConstantSignal
+- **Description**: A piecewise constant signal with a separate range for each piece.
+- **Key Points**:
+  - `min_value` and `max_value` are scalars or one value per piece; a piece with equal minimum and maximum is fixed.
+  - Each piece is packed relative to its own range, so every test generator stays within the per-piece ranges.
+  - `range` is the envelope of the per-piece ranges; `min_values`, `max_values` and `point_ranges` give the ranges per piece.
+  - The `PerPointRanges` mixin adds per-component ranges to any `SignalRepresentation`. See *Shaping input signals*.
 
 ### Real
 - **Description**: This class represents a real number (float) feature.
