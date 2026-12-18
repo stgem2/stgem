@@ -3,12 +3,25 @@
 from __future__ import annotations
 
 import json
+import os
 import urllib.error
 import urllib.request
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+
+OPENAI_API_MODES = ("responses", "chat_completions")
+
+
+def resolve_ollama_base_url(parameters: dict[str, Any]) -> str:
+    """Prefer an explicit endpoint, then the configured environment variable."""
+    return str(
+        parameters.get("base_url")
+        or os.getenv(parameters.get("env_base_url_var") or "OLLAMA_BASE_URL")
+        or "http://localhost:11434/v1"
+    )
 
 
 @dataclass(frozen=True)
@@ -129,10 +142,6 @@ class OpenAIProviderAdapter(ProviderAdapter):
             except Exception:
                 return ""
 
-    @staticmethod
-    def _is_reasoning_model(model_name: Any) -> bool:
-        return isinstance(model_name, str) and model_name.startswith(("gpt-5", "o1", "o3"))
-
     def build_primary_request(
         self,
         prompt: str,
@@ -140,58 +149,47 @@ class OpenAIProviderAdapter(ProviderAdapter):
         context: dict[str, Any] | None = None,
     ) -> AdapterRequest:
         del context
-        model_name = parameters.get("model")
-        max_tokens = parameters.get("max_tokens")
+        api_mode = parameters.get("api_mode", "responses")
+        if not isinstance(api_mode, str) or api_mode not in OPENAI_API_MODES:
+            raise ValueError("api_mode must be 'responses' or 'chat_completions'")
+        kwargs: dict[str, Any] = {"model": parameters.get("model")}
         timeout = parameters.get("request_timeout") or parameters.get("timeout")
-        cache_key = parameters.get("run_id") or parameters.get("prompt_cache_key")
+        if timeout:
+            kwargs["timeout"] = float(timeout)
+        cache_key_enabled = parameters.get("enable_prompt_cache_key", False)
+        if not isinstance(cache_key_enabled, bool):
+            raise ValueError("enable_prompt_cache_key must be a boolean")
+        # GLLMPro supplies its run UUID as run_id. Reuse it across the run's
+        # OpenAI-compatible requests to help route prompts with shared prefixes.
+        cache_key = parameters.get("run_id") if cache_key_enabled else None
+        if cache_key:
+            kwargs["prompt_cache_key"] = str(cache_key)
 
-        if self._is_reasoning_model(model_name):
-            kwargs: dict[str, Any] = {
-                "model": model_name,
-                "input": prompt,
-            }
-            if cache_key is not None:
-                kwargs["prompt_cache_key"] = str(cache_key)
+        if api_mode == "responses":
+            kwargs["input"] = prompt
+            max_tokens = parameters.get("max_tokens", 512)
             if isinstance(max_tokens, (int, float)):
                 kwargs["max_output_tokens"] = int(max_tokens)
-                effort = parameters.get("effort")
-                if effort:
-                    kwargs["reasoning"] = {"effort": str(effort)}
-            if timeout:
-                kwargs["timeout"] = float(timeout)
+            effort = parameters.get("effort")
+            if effort:
+                kwargs["reasoning"] = {"effort": str(effort)}
             return AdapterRequest(endpoint="responses", kwargs=kwargs)
 
-        kwargs = {
-            "model": model_name,
-            "messages": [
-                {"role": "system", "content": "You are a test generator emitting JSON only."},
-                {"role": "user", "content": prompt},
-            ],
-        }
+        kwargs["messages"] = [
+            {"role": "system", "content": "You are a test generator emitting JSON only."},
+            {"role": "user", "content": prompt},
+        ]
         temperature = parameters.get("temperature")
         if temperature is not None:
             kwargs["temperature"] = temperature
+        max_tokens = parameters.get("max_tokens")
         if isinstance(max_tokens, (int, float)):
             kwargs["max_tokens"] = int(max_tokens)
-        if cache_key is not None:
-            kwargs["prompt_cache_key"] = str(cache_key)
-        if timeout:
-            kwargs["timeout"] = float(timeout)
         return AdapterRequest(endpoint="chat.completions", kwargs=kwargs)
 
     def build_fallback_requests(self, request: AdapterRequest, error: Exception) -> list[AdapterRequest]:
-        del error
-        fallback_kwargs = dict(request.kwargs)
-        if request.endpoint == "responses":
-            fallback_kwargs.pop("prompt_cache_key", None)
-            fallback_kwargs.pop("timeout", None)
-            fallback_kwargs.pop("reasoning", None)
-            return [AdapterRequest(endpoint="responses", kwargs=fallback_kwargs)]
-
-        fallback_kwargs.pop("prompt_cache_key", None)
-        fallback_kwargs.pop("temperature", None)
-        fallback_kwargs.pop("timeout", None)
-        return [AdapterRequest(endpoint="chat.completions", kwargs=fallback_kwargs)]
+        del request, error
+        return []
 
     def parse_response(self, endpoint: str, response: Any, parameters: dict[str, Any]) -> ProviderResult:
         del parameters
@@ -310,7 +308,7 @@ class OllamaProviderAdapter(OpenAIProviderAdapter):
         timeout = parameters.get("request_timeout") or parameters.get("timeout")
         requested_batch_size = int(context.get("batch_size", 1) or 1)
         kwargs: dict[str, Any] = {
-            "base_url": str(parameters.get("base_url") or "http://localhost:11434/v1"),
+            "base_url": resolve_ollama_base_url(parameters),
             "payload": {
                 "model": model_name,
                 "messages": [
@@ -356,8 +354,8 @@ class OllamaProviderAdapter(OpenAIProviderAdapter):
             return super().execute_request(client, request)
 
         del client
-        base_url = str(request.kwargs.get("base_url") or "http://localhost:11434/v1")
-        api_root = base_url[:-3] if base_url.endswith("/v1") else base_url.rstrip("/")
+        base_url = resolve_ollama_base_url(request.kwargs).rstrip("/")
+        api_root = base_url[:-3] if base_url.endswith("/v1") else base_url
         url = f"{api_root}/api/chat"
 
         payload = request.kwargs.get("payload") or {}
@@ -373,33 +371,18 @@ class OllamaProviderAdapter(OpenAIProviderAdapter):
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 body = resp.read().decode("utf-8")
         except urllib.error.HTTPError as exc:
-            details = exc.read().decode("utf-8", errors="replace")
-            raise RuntimeError(f"Ollama native chat failed ({exc.code}): {details}") from exc
+            raise RuntimeError(f"Ollama native chat failed (HTTP {exc.code})") from exc
         except urllib.error.URLError as exc:
-            raise RuntimeError(f"Ollama native chat connection failed: {exc}") from exc
+            raise RuntimeError("Ollama native chat connection failed") from exc
 
         try:
             return json.loads(body)
         except Exception as exc:
-            raise RuntimeError(f"Ollama native chat returned non-JSON payload: {body[:400]}") from exc
+            raise RuntimeError("Ollama native chat returned a non-JSON payload") from exc
 
     def build_fallback_requests(self, request: AdapterRequest, error: Exception) -> list[AdapterRequest]:
-        del error
-        if request.endpoint != "ollama.native.chat":
-            fallback_kwargs = dict(request.kwargs)
-            fallback_kwargs.pop("prompt_cache_key", None)
-            fallback_kwargs.pop("temperature", None)
-            fallback_kwargs.pop("top_p", None)
-            fallback_kwargs.pop("timeout", None)
-            fallback_kwargs.pop("response_format", None)
-            return [AdapterRequest(endpoint="chat.completions", kwargs=fallback_kwargs)]
-
-        fallback_kwargs = dict(request.kwargs)
-        payload = dict(fallback_kwargs.get("payload") or {})
-        payload.pop("format", None)
-        payload.pop("think", None)
-        fallback_kwargs["payload"] = payload
-        return [AdapterRequest(endpoint="ollama.native.chat", kwargs=fallback_kwargs)]
+        del request, error
+        return []
 
     def parse_response(self, endpoint: str, response: Any, parameters: dict[str, Any]) -> ProviderResult:
         if endpoint != "ollama.native.chat":
@@ -469,4 +452,5 @@ __all__ = [
     "ProviderResult",
     "OpenAIProviderAdapter",
     "OllamaProviderAdapter",
+    "resolve_ollama_base_url",
 ]

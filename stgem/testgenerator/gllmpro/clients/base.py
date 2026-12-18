@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import json
 import random
-import re
 import time
 import uuid
 from pathlib import Path
 from typing import Any
 
+from stgem.testgenerator.gllmpro.parsing.json_response import normalize_json_response
 from stgem.testsuitegenerator.parameters import get_LLM_parameters as get_parameters
 from stgem.util import merge_dictionary
 
@@ -116,19 +116,8 @@ class LLMClientBase:
 
     @staticmethod
     def _sanitize_model_json(payload: str) -> str:
-        """Return *payload* with markdown fences removed and escapes normalised."""
-
-        stripped = payload.strip()
-
-        if stripped.startswith("```"):
-            stripped = re.sub(r"^```(?:json)?\s*", "", stripped, flags=re.IGNORECASE)
-            stripped = re.sub(r"\s*```$", "", stripped)
-
-        start, end = stripped.find("{"), stripped.rfind("}")
-        if start != -1 and end != -1 and end > start:
-            stripped = stripped[start : end + 1]
-
-        return re.sub(r'\\(?!["\\/bfnrtu])', r'\\\\', stripped)
+        """Remove complete JSON fences without changing arrays or escapes."""
+        return normalize_json_response(payload)
 
     # Subclasses must implement
     def send_request(self, prompt: str, context: dict[str, Any] | None = None) -> str:  # pragma: no cover - abstract

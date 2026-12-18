@@ -12,12 +12,10 @@ def test_mock_is_used_only_when_asked_for():
 
 
 def test_unknown_model_type_raises():
-    with pytest.raises(ValueError, match="Unknown LLM model_type 'anthropic_env'"):
-        make_client({"model_type": "anthropic_env", "model": "sonnet-4.6"})
+    with pytest.raises(ValueError, match="Unknown LLM model_type 'unsupported_client'"):
+        make_client({"model_type": "unsupported_client", "model": "custom-model"})
 
 
-def test_preset_without_a_client_fails_instead_of_running_the_mock(tmp_path):
-    # There is no Anthropic client yet: this preset used to run the mock and
-    # report its random results as Sonnet's.
-    with pytest.raises(ValueError, match="anthropic_env"):
-        build_tsg("ANTHROPIC-SONNET-4.6", str(tmp_path), 10, 1, False)
+def test_unknown_identifier_raises(tmp_path):
+    with pytest.raises(ValueError, match="Unsupported identifier"):
+        build_tsg("UNSUPPORTED-MODEL", str(tmp_path), 10, 1, False)

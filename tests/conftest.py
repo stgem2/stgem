@@ -4,11 +4,20 @@ Layout: tests/<area>/ mirrors the stgem package (core, monitor, system,
 testgenerator, testsuitegenerator, task, examples). Markers (declared in
 pyproject.toml) let you pick a subset, e.g. ``pytest -m "not slow"``.
 """
+from importlib import import_module
 import math
 
 import pytest
 
 from stgem.features import Real
+
+
+@pytest.fixture
+def openai_http_modules():
+    openai = pytest.importorskip("openai")
+    # Match the SDK's HTTP client even when both httpx and httpx2 are installed.
+    client_module = openai.DefaultHttpxClient.__bases__[0].__module__
+    return openai, import_module(client_module.partition(".")[0])
 
 
 def _f1(

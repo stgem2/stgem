@@ -70,10 +70,9 @@ class PromptBuilder:
         if not text or not self._original_to_alias:
             return text or ""
 
-        rewritten = text
-        for original, alias in sorted(self._original_to_alias.items(), key=lambda item: len(item[0]), reverse=True):
-            rewritten = re.sub(rf"\b{re.escape(original)}\b", alias, rewritten)
-        return rewritten
+        originals = sorted(self._original_to_alias, key=len, reverse=True)
+        pattern = r"\b(?:" + "|".join(re.escape(original) for original in originals) + r")\b"
+        return re.sub(pattern, lambda match: self._original_to_alias[match.group(0)], text)
 
     def _alias_history_item(self, item: dict[str, Any]) -> dict[str, Any]:
         if not self._original_to_alias:
@@ -155,7 +154,7 @@ class PromptBuilder:
                 parts: List[str] = []
                 for name, meta in feats.items():
                     parts.append(
-                        f"- {name}: min={meta.get('min')} max={meta.get('max')} control_point={meta.get('control_point')} durations={meta.get('piece_durations', [])}"
+                        f"- {name}: type={meta.get('type')} min={meta.get('min')} max={meta.get('max')} control_point={meta.get('control_point')} durations={meta.get('piece_durations', [])}"
                     )
                 return "\n".join(parts) if parts else "(none provided)"
 

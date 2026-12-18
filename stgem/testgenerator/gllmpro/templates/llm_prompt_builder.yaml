@@ -16,8 +16,8 @@ header: |
   Output format for SUT:
   {outputs}
   Output explanations and usages:
-  1. Each output in ({output_keys_string}) is a time-varying signal.
-  2. The signals will be resampled at the necessary frequency over the evaluation horizon, as needed for evaluating the STL property.
+  1. Outputs in ({output_keys_string}) follow their declared types: Real outputs are scalars; Signal and PiecewiseConstantSignal outputs are time-varying.
+  2. Time-varying signals will be resampled at the necessary frequency over the evaluation horizon, as needed for evaluating the STL property.
 
   Safety Property (STL):
   {goal}

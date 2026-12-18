@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Iterable, Tuple
+import math
+import time
+from copy import deepcopy
+from numbers import Real
+from typing import Any, Callable, Iterable, Tuple
 
 from stgem.testgenerator import TestGenerator
 from stgem.testgenerator.gllmpro.core.gating import (
@@ -14,7 +18,10 @@ from stgem.testgenerator.gllmpro.core.gating import (
     stable_hash,
 )
 from stgem.testgenerator.gllmpro.core.prompt_builder import PromptBuilder
+from stgem.testgenerator.gllmpro.clients.client_openai import LLMClientOpenAICompatible
+from stgem.testgenerator.gllmpro.clients.errors import LLMRequestError, normalize_request_error
 from stgem.testgenerator.gllmpro.clients.factory import make_client
+from stgem.testgenerator.gllmpro.parsing.json_response import normalize_json_response
 from stgem.testsuitegenerator.parameters import get_LLM_parameters
 
 
@@ -31,6 +38,24 @@ class LLMGenerator(TestGenerator):
         super().__init__(models=None, parameters=effective_parameters)
         self.client_parameters = dict(client_parameters or defaults.get("client_parameters", {}))
         self.prompt_parameters = dict(prompt_parameters or defaults.get("prompt_parameters", {}))
+        retry_delays = self.client_parameters.get(
+            "request_retry_delays", defaults.get("client_parameters", {}).get("request_retry_delays", [1.0, 2.0, 4.0])
+        )
+        if not isinstance(retry_delays, (list, tuple)):
+            raise ValueError("request_retry_delays must be a list or tuple of finite nonnegative numbers")
+        validated_delays = []
+        for delay in retry_delays:
+            if isinstance(delay, bool) or not isinstance(delay, Real):
+                raise ValueError("request_retry_delays must contain only finite nonnegative numbers")
+            try:
+                value = float(delay)
+            except (OverflowError, ValueError) as exc:
+                raise ValueError("request_retry_delays must contain only finite nonnegative numbers") from exc
+            if not math.isfinite(value) or value < 0:
+                raise ValueError("request_retry_delays must contain only finite nonnegative numbers")
+            validated_delays.append(value)
+        self._request_retry_delays = tuple(validated_delays)
+        self.client_parameters["request_retry_delays"] = list(validated_delays)
 
         self.prompt_builder = PromptBuilder(parameters=self.prompt_parameters)
         self.client = make_client(self.client_parameters)
@@ -87,11 +112,13 @@ class LLMGenerator(TestGenerator):
     def _parse_candidates(self, raw: Any) -> list[dict[str, Any]]:
         if raw is None:
             return []
+        if isinstance(raw, dict):
+            return [raw]
         if isinstance(raw, (list, tuple)):
             return [item for item in raw if isinstance(item, dict)]
         try:
-            data = json.loads(raw)
-        except Exception:
+            data = json.loads(normalize_json_response(raw) if isinstance(raw, str) else raw)
+        except (TypeError, ValueError, RecursionError):
             return []
         if isinstance(data, dict):
             return [data]
@@ -138,6 +165,65 @@ class LLMGenerator(TestGenerator):
             accepted.append(normalized)
         return accepted, rejected, outcomes
 
+    @staticmethod
+    def _wait_for_request_retry(delay: float, should_stop: Callable[[], bool] | None) -> bool:
+        """Wait in bounded slices, returning false when the caller must stop."""
+        remaining = delay
+        while True:
+            if should_stop is not None and should_stop():
+                return False
+            if remaining <= 0:
+                return True
+            interval = min(remaining, 0.1)
+            time.sleep(interval)
+            remaining -= interval
+
+    def _send_with_retries(
+        self,
+        prompt: str,
+        context: dict[str, Any],
+        llm_io: list[dict[str, Any]],
+        should_stop: Callable[[], bool] | None,
+    ) -> tuple[Any, dict[str, Any] | None, bool]:
+        """Own transport retries independently of unusable-proposal attempts."""
+        for request_index in range(len(self._request_retry_delays) + 1):
+            if should_stop is not None and should_stop():
+                return None, None, True
+            request_context = deepcopy(context)
+            request_context["request_attempt"] = request_index + 1
+            try:
+                raw = self.client.send_request(prompt, context=request_context)
+            except Exception as exc:
+                if isinstance(exc, LLMRequestError):
+                    error = exc
+                elif isinstance(self.client, LLMClientOpenAICompatible):
+                    # These clients normalize failures only at the physical
+                    # transport boundary. Bare errors came from configuration
+                    # or response processing and must not resend a request.
+                    raise
+                else:
+                    error = normalize_request_error(exc)
+                if error is None:
+                    raise
+                error_data = error.as_dict()
+                request_context["request_error"] = error_data
+                llm_io.append({
+                    "prompt": prompt, "raw": None, "attempt": context["attempt"],
+                    "context": deepcopy(request_context),
+                })
+                if not error.retryable or request_index == len(self._request_retry_delays):
+                    return None, {**error_data, "request_attempts": request_index + 1}, False
+                if not self._wait_for_request_retry(self._request_retry_delays[request_index], should_stop):
+                    return None, None, True
+            else:
+                llm_io.append({
+                    "prompt": prompt, "raw": raw, "attempt": context["attempt"],
+                    "context": deepcopy(request_context),
+                })
+                return raw, None, False
+
+        raise AssertionError("Request retry loop ended without a result")
+
     def generate_candidates(
         self,
         *,
@@ -150,6 +236,7 @@ class LLMGenerator(TestGenerator):
         run_seed: int,
         truncate_k: int,
         truncate_k_prime: int,
+        should_stop: Callable[[], bool] | None = None,
     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
         history = list(history or [])
         rejected_all = list(rejected or [])
@@ -168,11 +255,16 @@ class LLMGenerator(TestGenerator):
         gate_outcomes: list[dict[str, Any]] = []
         allow_lineage: list[int] = []
         accepted: list[dict[str, Any]] = []
+        request_failure = None
+        request_stopped = False
 
         attempt = 0
         max_attempts = max(1, int(retry_limit))
         base_seed = run_seed
         while attempt < max_attempts and not accepted:
+            if should_stop is not None and should_stop():
+                request_stopped = True
+                break
             prompt, allow_lineage = self.prompt_builder.build_prompt(
                 history=history,
                 rejected=[],
@@ -193,8 +285,11 @@ class LLMGenerator(TestGenerator):
                 "run_seed": base_seed,
             }
 
-            raw = self.client.send_request(prompt, context=context)
-            llm_io.append({"prompt": prompt, "raw": raw, "attempt": attempt, "context": dict(context)})
+            raw, request_failure, request_stopped = self._send_with_retries(
+                prompt, context, llm_io, should_stop
+            )
+            if request_failure is not None or request_stopped:
+                break
 
             parsed = self._parse_candidates(raw)
             accepted_now, rejected_now, gate_now = self._gate_batch(
@@ -219,6 +314,10 @@ class LLMGenerator(TestGenerator):
             "llm_io": llm_io,
             "gate_outcomes": gate_outcomes,
         }
+        if request_failure is not None:
+            meta["request_failure"] = request_failure
+        if request_stopped:
+            meta["request_stopped"] = True
 
         self.prompt_id += 1
         return accepted[:batch_size], rejected_all, meta

@@ -6,18 +6,13 @@ from typing import Any, Dict, Type
 
 from stgem.testgenerator.gllmpro.clients.base import LLMClientBase
 from stgem.testgenerator.gllmpro.clients.client_mock import LLMClientMock
-from stgem.testgenerator.gllmpro.clients.client_openai import LLMClientOpenAICompatible
 from stgem.testgenerator.gllmpro.clients.openai_env import LLMClientOpenAIEnv
 from stgem.testgenerator.gllmpro.clients.ollama_env import LLMClientOllamaEnv
 
 _CLIENTS: Dict[str, Type[LLMClientBase]] = {
     "mock": LLMClientMock,
-    "openai": LLMClientOpenAICompatible,
     "openai_env": LLMClientOpenAIEnv,
-    "ollama": LLMClientOllamaEnv,
     "ollama_env": LLMClientOllamaEnv,
-    "deepseek_ollama": LLMClientOllamaEnv,
-    "deepseek-r1-ollama": LLMClientOllamaEnv,
 }
 
 

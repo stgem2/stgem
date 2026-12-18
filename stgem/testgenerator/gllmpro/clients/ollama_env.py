@@ -1,37 +1,24 @@
-"""Ollama-backed client using OpenAI-compatible chat completions."""
+"""Ollama client with an environment-configurable endpoint."""
 
 from __future__ import annotations
 
-import os
-
+from stgem.testgenerator.gllmpro.clients.adapters import OllamaProviderAdapter
 from stgem.testgenerator.gllmpro.clients.client_openai import LLMClientOpenAICompatible
 
 
 class LLMClientOllamaEnv(LLMClientOpenAICompatible):
-    """Local Ollama client variant for LLM generation."""
+    """Local or remote Ollama client variant for LLM generation."""
 
     default_parameters = {
         **LLMClientOpenAICompatible.default_parameters,
         "model_type": "ollama_env",
-        "provider": "ollama",
         "model": "deepseek-r1:1.5b",
+        "max_tokens": 512,
         "env_base_url_var": "OLLAMA_BASE_URL",
-        "base_url": "http://localhost:11434/v1",
-        # Ollama ignores API keys by default; keep a placeholder for OpenAI SDK compatibility.
-        "api_key": "ollama",
     }
 
-    def _get_client(self):  # pragma: no cover - network dependency
-        try:
-            import openai  # type: ignore[import-not-found]
-        except ImportError as exc:  # pragma: no cover - optional dependency
-            raise RuntimeError("openai package is required for LLMClientOllamaEnv") from exc
-
-        api_key = self.parameters.get("api_key") or "ollama"
-        base_url = self.parameters.get("base_url") or os.getenv(self.parameters.get("env_base_url_var", "OLLAMA_BASE_URL"))
-        if not base_url:
-            base_url = "http://localhost:11434/v1"
-        return openai.OpenAI(api_key=api_key, base_url=base_url)
+    def _make_provider_adapter(self) -> OllamaProviderAdapter:
+        return OllamaProviderAdapter()
 
 
 __all__ = ["LLMClientOllamaEnv"]
